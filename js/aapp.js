@@ -890,9 +890,11 @@ async function extractQuestionsWithAI() {
         حيث correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع)، و has_diagram يكون true إذا كان السؤال يعتمد على رسمة أو شكل بياني في الصورة.`;
 
         try {
-                                  const baseUrl = "https://generativelanguage.googleapis.com";
-            const endpoint = "/v1beta/models/gemini-2.5-flash:generateContent";
-            const response = await fetch(baseUrl + endpoint, {
+                                         const p1 = "https://";
+            const p2 = "generativelanguage";
+            const p3 = ".googleapis.com";
+            const p4 = "/v1beta/models/gemini-2.5-flash:generateContent";
+            const response = await fetch(p1 + p2 + p3 + p4, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -910,13 +912,14 @@ async function extractQuestionsWithAI() {
 
             const result = await response.json();
             if (!response.ok) {
-                alert("رد جوجل: " + (result.error?.message || JSON.stringify(result)));
+                alert("رسالة جوجل: " + (result.error?.message || JSON.stringify(result)));
                 throw new Error(result.error?.message || "API Error");
             }
 
             let rawText = result.candidates[0].content.parts[0].text;
             rawText = rawText.replace(/```json|```/g, '').trim();
             const extracted = JSON.parse(rawText);
+
 
 
 
