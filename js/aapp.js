@@ -896,14 +896,15 @@ async function extractQuestionsWithAI() {
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                body: JSON.stringify({
-                    model: "gemini-4-hydrogen",
+                            body: JSON.stringify({
+                    model: "gemini-2.5-flash",
                     input: [
-                        { text: promptText },
-                        { inline_data: { mime_type: mimeType, data: base64Data } }
+                        { type: "text", text: promptText },
+                        { type: "image", data: base64Data, mime_type: mimeType }
                     ]
                 })
             });
+
 
             const result = await response.json();
             let rawText = "";
