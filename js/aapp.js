@@ -868,10 +868,10 @@ async function extractQuestionsWithAI() {
     const fileInput = document.getElementById('examImageInput');
     const file = fileInput.files[0];
     if (!file) return alert("يرجى اختيار صورة صفحة الأسئلة أولاً!");
-   
-    
-    const apiKey = (document.getElementById('setGeminiKeyInput')?.value || platformSettings.gemini_api_key || '').trim();
+
+       const apiKey = (document.getElementById('setGeminiKeyInput')?.value || platformSettings.gemini_api_key || '').trim();
     if (!apiKey) return alert("يرجى إضافة مفتاح Gemini API أولاً في تبويب (الدفع والإعدادات)!");
+
 
 
     const btn = document.getElementById('extractAiBtn');
@@ -890,7 +890,7 @@ async function extractQuestionsWithAI() {
         حيث correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع)، و has_diagram يكون true إذا كان السؤال يعتمد على رسمة أو شكل بياني في الصورة.`;
 
         try {
-            const response = await fetch("https://googleapis.com", {
+            const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
