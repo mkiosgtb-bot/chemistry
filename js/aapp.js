@@ -890,32 +890,42 @@ async function extractQuestionsWithAI() {
         حيث correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع)، و has_diagram يكون true إذا كان السؤال يعتمد على رسمة أو شكل بياني في الصورة.`;
 
         try {
-            const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+                      const response = await fetch(url, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                            body: JSON.stringify({
+                body: JSON.stringify({
                     model: "gemini-2.5-flash",
                     input: [
-                        { type: "text", text: promptText },
-                        { type: "image", data: base64Data, mime_type: mimeType }
+                        {
+                            role: "user",
+                            content: [
+                                { type: "text", text: promptText },
+                                { type: "image", source: { type: "base64", media_type: mimeType, data: base64Data } }
+                            ]
+                        }
                     ]
                 })
             });
 
-
             const result = await response.json();
+            if (!response.ok) {
+                console.error("Google Error Details:", result);
+                alert("رسالة جوجل: " + (result.error?.message || JSON.stringify(result)));
+                throw new Error("Bad Request");
+            }
+
             let rawText = "";
             if (result.outputs && result.outputs.length > 0) {
-                rawText = result.outputs[result.outputs.length - 1].text || JSON.stringify(result.outputs);
-            } else if (result.candidates) {
-                rawText = result.candidates[0].content.parts[0].text;
+                const lastOut = result.outputs[result.outputs.length - 1];
+                rawText = lastOut.text || (lastOut.content && lastOut.content[0]?.text) || "";
             }
 
             rawText = rawText.replace(/```json|```/g, '').trim();
             const extracted = JSON.parse(rawText);
+
 
             extracted.forEach(item => {
                 item.image = item.has_diagram ? e.target.result : null;
@@ -1365,10 +1375,8 @@ async function extractQuestionsWithAI() {
         const promptText = 'أنت خبير كيمياء للمرحلة الثانوية في مصر. استخرج جميع أسئلة الاختيار من متعدد الموجودة في هذه الصورة بدقة. أرجع النتيجة بصيغة JSON Array فقط بدون أي نص إضافي، بحيث يحتوي كل عنصر على: {"q": "نص السؤال", "options": ["الاختيار 1", "الاختيار 2", "الاختيار 3", "الاختيار 4"], "correct": 0, "has_diagram": true, "explanation": "شرح علمي مبسط لسبب صحة الإجابة"}';
 
         try {
-const url ="https://generativelanguage.googleapis.com/v1beta/interactions";
+      const url ="https://generativelanguage.googleapis.com/v1beta/interactions";
 const response = await fetch(url, {
-
-
 
                 method: 'POST',
                 headers: {
