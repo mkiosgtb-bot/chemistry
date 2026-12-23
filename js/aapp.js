@@ -890,41 +890,34 @@ async function extractQuestionsWithAI() {
         حيث correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع)، و has_diagram يكون true إذا كان السؤال يعتمد على رسمة أو شكل بياني في الصورة.`;
 
         try {
-                      const response = await fetch(url, {
+                                  const baseUrl = "https://generativelanguage.googleapis.com";
+            const endpoint = "/v1beta/models/gemini-2.5-flash:generateContent";
+            const response = await fetch(baseUrl + endpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
                 body: JSON.stringify({
-                    model: "gemini-2.5-flash",
-                    input: [
-                        {
-                            role: "user",
-                            content: [
-                                { type: "text", text: promptText },
-                                { type: "image", source: { type: "base64", media_type: mimeType, data: base64Data } }
-                            ]
-                        }
-                    ]
+                    contents: [{
+                        parts: [
+                            { text: promptText },
+                            { inline_data: { mime_type: mimeType, data: base64Data } }
+                        ]
+                    }]
                 })
             });
 
             const result = await response.json();
             if (!response.ok) {
-                console.error("Google Error Details:", result);
-                alert("رسالة جوجل: " + (result.error?.message || JSON.stringify(result)));
-                throw new Error("Bad Request");
+                alert("رد جوجل: " + (result.error?.message || JSON.stringify(result)));
+                throw new Error(result.error?.message || "API Error");
             }
 
-            let rawText = "";
-            if (result.outputs && result.outputs.length > 0) {
-                const lastOut = result.outputs[result.outputs.length - 1];
-                rawText = lastOut.text || (lastOut.content && lastOut.content[0]?.text) || "";
-            }
-
+            let rawText = result.candidates[0].content.parts[0].text;
             rawText = rawText.replace(/```json|```/g, '').trim();
             const extracted = JSON.parse(rawText);
+
 
 
             extracted.forEach(item => {
