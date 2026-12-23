@@ -868,8 +868,9 @@ async function extractQuestionsWithAI() {
     const fileInput = document.getElementById('examImageInput');
     const file = fileInput.files[0];
     if (!file) return alert("يرجى اختيار صورة صفحة الأسئلة أولاً!");
-
-    const apiKey = platformSettings.gemini_api_key;
+   
+    
+    const apiKey = (document.getElementById('setGeminiKeyInput')?.value || platformSettings.gemini_api_key || '').trim();
     if (!apiKey) return alert("يرجى إضافة مفتاح Gemini API أولاً في تبويب (الدفع والإعدادات)!");
 
 
