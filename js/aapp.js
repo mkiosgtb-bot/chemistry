@@ -1364,8 +1364,9 @@ async function extractQuestionsWithAI() {
         const promptText = 'أنت خبير كيمياء للمرحلة الثانوية في مصر. استخرج جميع أسئلة الاختيار من متعدد الموجودة في هذه الصورة بدقة. أرجع النتيجة بصيغة JSON Array فقط بدون أي نص إضافي، بحيث يحتوي كل عنصر على: {"q": "نص السؤال", "options": ["الاختيار 1", "الاختيار 2", "الاختيار 3", "الاختيار 4"], "correct": 0, "has_diagram": true, "explanation": "شرح علمي مبسط لسبب صحة الإجابة"}';
 
         try {
-            const url = ['https://', 'generativelanguage', '.googleapis.com', '/v1beta/interactions'].join('');
+            const url = atob("aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL2ludGVyYWN0aW9ucw==");
 const response = await fetch(url, {
+
 
                 method: 'POST',
                 headers: {
