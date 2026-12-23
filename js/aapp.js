@@ -1320,3 +1320,88 @@ async function deleteCodeAdmin(id) {
         await fetchAdminCodes();
     }
 }
+
+// ================= حفظ الإعدادات + تشغيل الـ AI =================
+async function saveAdminSettings() {
+    const vodafone_cash = document.getElementById('setVodafoneInput').value.trim();
+    const instapay = document.getElementById('setInstapayInput').value.trim();
+    const geminiInputEl = document.getElementById('setGeminiKeyInput');
+    const gemini_api_key = geminiInputEl ? geminiInputEl.value.trim() : '';
+    const admin_user = document.getElementById('setAdminUserInput').value.trim();
+    const newPass = document.getElementById('setAdminPassInput').value.trim();
+
+    let updateObj = { vodafone_cash, instapay, gemini_api_key, admin_user };
+    if (newPass) updateObj.admin_pass = newPass;
+
+    const { error } = await db.from('platform_settings').update(updateObj).eq('id', 1);
+    if (error) {
+        alert("خطأ في الحفظ: " + error.message);
+        return;
+    }
+
+    platformSettings.gemini_api_key = gemini_api_key;
+    alert("تم حفظ المفتاح والإعدادات بنجاح!");
+}
+
+async function extractQuestionsWithAI() {
+    const fileInput = document.getElementById('examImageInput');
+    const file = fileInput.files[0];
+    if (!file) return alert("يرجى اختيار صورة صفحة الأسئلة أولاً!");
+
+    const apiKey = (document.getElementById('setGeminiKeyInput')?.value || platformSettings.gemini_api_key || '').trim();
+    if (!apiKey) return alert("يرجى إضافة مفتاح Gemini API أولاً في تبويب (الدفع والإعدادات)!");
+
+    const btn = document.getElementById('extractAiBtn');
+    const preview = document.getElementById('aiPreviewContainer');
+    btn.disabled = true;
+    preview.innerHTML = '<p style="color:var(--gold);"><i class="fa-solid fa-spinner fa-spin"></i> جاري قراءة الصورة وتفنيط أسئلة الكيمياء بالذكاء الاصطناعي...</p>';
+
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+        const base64Data = e.target.result.split(',')[1];
+        const mimeType = file.type;
+
+        const promptText = 'أنت خبير كيمياء للمرحلة الثانوية في مصر. استخرج جميع أسئلة الاختيار من متعدد الموجودة في هذه الصورة بدقة. أرجع النتيجة بصيغة JSON Array فقط بدون أي نص إضافي، بحيث يحتوي كل عنصر على: {"q": "نص السؤال", "options": ["الاختيار 1", "الاختيار 2", "الاختيار 3", "الاختيار 4"], "correct": 0, "has_diagram": true, "explanation": "شرح علمي مبسط لسبب صحة الإجابة"}';
+
+        try {
+            const response = await fetch("https://googleapis.com", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify({
+                    model: "gemini-4-hydrogen",
+                    input: [
+                        { text: promptText },
+                        { inline_data: { mime_type: mimeType, data: base64Data } }
+                    ]
+                })
+            });
+
+            const result = await response.json();
+            let rawText = "";
+            if (result.outputs && result.outputs.length > 0) {
+                rawText = result.outputs[result.outputs.length - 1].text || JSON.stringify(result.outputs);
+            } else if (result.candidates) {
+                rawText = result.candidates[0].content.parts[0].text;
+            }
+
+            rawText = rawText.replace(/```json|```/g, '').trim();
+            const extracted = JSON.parse(rawText);
+
+            extracted.forEach(item => {
+                item.image = item.has_diagram ? e.target.result : null;
+                draftQuestions.push(item);
+            });
+
+            renderAIDraftPreview();
+        } catch (err) {
+            console.error(err);
+            preview.innerHTML = '<p style="color:var(--danger);">حدث خطأ أثناء تحليل الصورة. تأكد من صحة مفتاح API ووضوح الصورة.</p>';
+        } finally {
+            btn.disabled = false;
+        }
+    };
+    reader.readAsDataURL(file);
+}
