@@ -872,6 +872,7 @@ async function extractQuestionsWithAI() {
     const apiKey = platformSettings.gemini_api_key;
     if (!apiKey) return alert("يرجى إضافة مفتاح Gemini API أولاً في تبويب (الدفع والإعدادات)!");
 
+
     const btn = document.getElementById('extractAiBtn');
     const preview = document.getElementById('aiPreviewContainer');
     btn.disabled = true;
