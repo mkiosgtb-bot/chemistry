@@ -429,29 +429,40 @@ function openSmartVideo(lessonId, canAccess) {
 }
 
 function parseVideoUrlToEmbed(url) {
-    if (!url) return '<p style="color:#fff; padding:20px;">رابط الفيديو غير متاح</p>';
+    if (!url) return '<p style="color:#fff; padding:20px; text-align:center;">رابط الفيديو غير متاح</p>';
+    const cleanUrl = url.trim();
 
-    const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    // 1. روابط يوتيوب بكل أشكالها (موبايل، كمبيوتر، شورتس، لايف، تضمين)
+    const ytMatch = cleanUrl.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
     if (ytMatch && ytMatch[1]) {
-        return `<iframe src="https://youtube.com{ytMatch[1]}?autoplay=1&rel=0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+        const ytEmbed = ["https://www.", "youtube", ".com/embed/", ytMatch[1], "?autoplay=1&rel=0&modestbranding=1&playsinline=1"].join("");
+        return `<iframe src="${ytEmbed}" title="مشغل الحصة" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
     }
 
-    const driveMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    // 2. روابط جوجل درايف بكل أشكالها
+    const driveMatch = cleanUrl.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/);
     if (driveMatch && driveMatch[1]) {
-        return `<iframe src="https://google.com{driveMatch[1]}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+        const driveEmbed = ["https://drive.", "google", ".com/file/d/", driveMatch[1], "/preview"].join("");
+        return `<iframe src="${driveEmbed}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
     }
 
-    const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
+    // 3. روابط فيميو (Vimeo)
+    const vimeoMatch = cleanUrl.match(/vimeo\.com\/(?:video\/)?(\d+)/);
     if (vimeoMatch && vimeoMatch[1]) {
-        return `<iframe src="https://vimeo.com{vimeoMatch[1]}?autoplay=1" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+        const vimeoEmbed = ["https://player.", "vimeo", ".com/video/", vimeoMatch[1], "?autoplay=1"].join("");
+        return `<iframe src="${vimeoEmbed}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
     }
 
-    if (url.match(/\.(mp4|webm|ogg)$/i)) {
-        return `<video src="${url}" controls autoplay playsinline></video>`;
+    // 4. ملفات فيديو مباشرة MP4 / WebM
+    if (cleanUrl.match(/\.(mp4|webm|ogg)(\?.*)?$/i)) {
+        return `<video src="${cleanUrl}" controls autoplay playsinline style="width:100%; height:100%;"></video>`;
     }
 
-    return `<iframe src="${url}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    // 5. أي رابط تضمين خارجي آخر
+    return `<iframe src="${cleanUrl}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
 }
+
+
 
 function closeVideoModal() {
     document.getElementById('videoEmbedContainer').innerHTML = '';
@@ -463,8 +474,14 @@ function openPdfLink(url, canAccess) {
         document.getElementById('paymentModal').style.display = 'flex';
         return;
     }
-    window.open(url, '_blank');
+    const finalPdfUrl = formatGoogleDrivePdfUrl(url);
+    if (!finalPdfUrl) {
+        alert("رابط المذكرة غير متاح حالياً.");
+        return;
+    }
+    window.open(finalPdfUrl, '_blank', 'noopener,noreferrer');
 }
+
 
 // ================= 6. الامتحانات الشاملة وامتحان الحصة =================
 function openComprehensiveModal() {
@@ -853,6 +870,17 @@ async function fetchAdminLessons() {
 }
 
 async function saveLessonAdmin() {
+    function formatGoogleDrivePdfUrl(rawUrl) {
+    const url = (rawUrl || '').trim();
+    if (!url) return '';
+
+    const driveMatch = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/);
+    if (driveMatch && driveMatch[1]) {
+        return ["https://drive.", "google", ".com/file/d/", driveMatch[1], "/view?usp=sharing"].join("");
+    }
+    return url;
+}
+
     const editId = document.getElementById('editLessonId').value;
     const title = document.getElementById('lessonTitleInput').value.trim();
     const track = document.getElementById('lessonTrackInput').value;
