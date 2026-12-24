@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم | منصة مستر عمرو عمر للكيمياء</title>
+    <!-- خطوط جوجل والأيقونات -->
+    <link rel="stylesheet" href="css/all.min.css">
+    <!-- ملف التنسيق -->
+    <link rel="stylesheet" href="css/style.css">
+    <!-- مكتبة Supabase -->
+ <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+
+    <!-- ================= 1. بوابة تسجيل دخول الأدمن ================= -->
+    <div id="adminLoginGate" class="admin-gate">
+        <div class="gate-card">
+            <div class="gate-icon">
+                <i class="fa-solid fa-user-shield"></i>
+            </div>
+            <h2 style="color: var(--gold-light); margin-bottom: 6px;">لوحة تحكم مستر عمرو عمر</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">يرجى إدخال بيانات الإدارة للوصول للوحة التحكم</p>
+
+            <form onsubmit="handleAdminLogin(event)" style="text-align: right;">
+                <div class="form-group">
+                    <label>اسم المستخدم (Username)</label>
+                    <input type="text" id="adminUserInput" required placeholder="أدخل اسم المستخدم">
+                </div>
+                <div class="form-group">
+                    <label>كلمة المرور (Password)</label>
+                    <input type="password" id="adminPassInput" required placeholder="********">
+                </div>
+                <button type="submit" class="btn btn-gold btn-block">
+                    <i class="fa-solid fa-right-to-bracket"></i> دخول لوحة التحكم
+                </button>
+            </form>
+
+            <a href="index.html" class="back-home-link">
+                <i class="fa-solid fa-arrow-right"></i> العودة لواجهة المنصة
+            </a>
+        </div>
+    </div>
+
+    <!-- ================= 2. محتوى لوحة التحكم بعد الدخول ================= -->
+    <div id="adminDashboardWrapper" style="display: none;">
+        <!-- هيدر الإدارة -->
+        <header class="main-header">
+            <div class="header-container">
+                <div class="brand-logo">
+                    <div class="logo-icon-wrap">
+                        <i class="fa-solid fa-flask-vial"></i>
+                    </div>
+                    <div class="logo-text">
+                        <h1>إدارة منصة الكيمياء</h1>
+                        <span>مستر عمرو عمر</span>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <a href="index.html" target="_blank" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-eye"></i> معاينة المنصة
+                    </a>
+                    <button class="btn btn-danger-outline btn-sm" onclick="logoutAdmin()">
+                        <i class="fa-solid fa-power-off"></i> خروج
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="container">
+            <!-- شريط التنقل بين الأقسام -->
+            <div class="admin-tabs-bar">
+                <button class="admin-tab active" onclick="switchAdminTab('adminLessonsSection', this)">
+                    <i class="fa-solid fa-boxes-stacked"></i> الباكدجات والحصص
+                </button>
+                <button class="admin-tab" onclick="switchAdminTab('adminExamsSection', this)">
+                    <i class="fa-solid fa-robot"></i> الامتحانات (AI)
+                </button>
+                <button class="admin-tab" onclick="switchAdminTab('adminCodesSection', this)">
+                    <i class="fa-solid fa-key"></i> أكواد الباكدجات
+                </button>
+                <button class="admin-tab" onclick="switchAdminTab('adminStudentsSection', this)">
+                    <i class="fa-solid fa-users"></i> الطلاب المسجلين
+                </button>
+                <button class="admin-tab" onclick="switchAdminTab('adminGradesSection', this)">
+                    <i class="fa-solid fa-chart-line"></i> سجل الدرجات
+                </button>
+                <button class="admin-tab" onclick="switchAdminTab('adminSettingsSection', this)">
+                    <i class="fa-solid fa-gear"></i> الدفع والإعدادات
+                </button>
+            </div>
+            <!-- ================= تبويب 1: الباكدجات والحصص والفيديوهات ================= -->
+            <section id="adminLessonsSection" class="admin-section">
+                <!-- أولاً: إنشاء وإدارة الباكدجات -->
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-boxes-stacked"></i> 1. إنشاء باكدج جديد (الشهر الأول، الشهر الثاني...)</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>اسم الباكدج (مثال: باكدج الشهر الأول - الباب الأول)</label>
+                            <input type="text" id="pkgTitleInput" placeholder="اكتب اسم الباكدج">
+                        </div>
+                        <div class="form-group">
+                            <label>الصف والمسار الدراسي</label>
+                            <select id="pkgTrackInput">
+                                <option value="1-sec">الصف الأول الثانوي (عام)</option>
+                                <option value="2-gen">تانية ثانوي - ثانوية عامة</option>
+                                <option value="2-bac">تانية ثانوي - بكالوريا مصرية</option>
+                                <option value="3-gen">تالتة ثانوي - ثانوية عامة</option>
+                                <option value="3-bac">تالتة ثانوي - بكالوريا مصرية</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>سعر الباكدج (اكتب 0 ليكون مجاني بالكامل)</label>
+                            <input type="number" id="pkgPriceInput" value="0">
+                        </div>
+                    </div>
+                    <button class="btn btn-cyan" onclick="savePackageAdmin()">
+                        <i class="fa-solid fa-plus"></i> إنشاء الباكدج الآن
+                    </button>
+
+                    <div class="responsive-table-wrap" style="margin-top: 18px;">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>اسم الباكدج</th>
+                                    <th>الصف / المسار</th>
+                                    <th>السعر</th>
+                                    <th>حذف</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminPackagesTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ثانياً: إضافة حصة داخل باكدج أو مستقلة -->
+                <div class="admin-card">
+                    <h3 id="lessonFormTitle"><i class="fa-solid fa-plus-circle"></i> 2. إضافة حصة جديدة</h3>
+                    <input type="hidden" id="editLessonId" value="">
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>عنوان الحصة</label>
+                            <input type="text" id="lessonTitleInput" placeholder="مثال: الدرس الأول - العناصر الانتقالية">
+                        </div>
+                        <div class="form-group">
+                            <label>الصف والمسار الدراسي</label>
+                            <select id="lessonTrackInput">
+                                <option value="1-sec">الصف الأول الثانوي (عام)</option>
+                                <option value="2-gen">تانية ثانوي - ثانوية عامة</option>
+                                <option value="2-bac">تانية ثانوي - بكالوريا مصرية</option>
+                                <option value="3-gen">تالتة ثانوي - ثانوية عامة</option>
+                                <option value="3-bac">تالتة ثانوي - بكالوريا مصرية</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>الباكدج التابع له الحصة (يُفتح بكود الباكدج)</label>
+                            <select id="lessonPackageInput">
+                                <option value="">-- بدون باكدج (حصة مستقلة) --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>سعر الحصة المستقلة (اكتب 0 إذا كانت مجانية أو داخل باكدج)</label>
+                            <input type="number" id="lessonPriceInput" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>رابط الفيديو (يوتيوب، جوجل درايف، فيميو، أو MP4)</label>
+                            <input type="url" id="lessonVideoInput" placeholder="https://...">
+                        </div>
+                        <div class="form-group">
+                            <label>رابط مذكرة الحصة (PDF - اختياري)</label>
+                            <input type="url" id="lessonPdfInput" placeholder="https://...">
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <button id="saveLessonBtn" class="btn btn-gold" onclick="saveLessonAdmin()">
+                            <i class="fa-solid fa-check"></i> نشر الحصة الآن
+                        </button>
+                        <button id="cancelEditLessonBtn" class="btn btn-outline" style="display: none;" onclick="cancelEditLesson()">
+                            إلغاء التعديل
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ثالثاً: جدول الحصص المنشورة -->
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-video"></i> الحصص المنشورة حالياً</h3>
+                    <div class="responsive-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>عنوان الحصة</th>
+                                    <th>المسار والباكدج</th>
+                                    <th>السعر</th>
+                                    <th>التحكم (تعديل / حذف)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminLessonsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            <!-- ================= تبويب 2: الامتحانات (AI) ================= -->
+            <section id="adminExamsSection" class="admin-section" style="display: none;">
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-file-circle-plus"></i> إنشاء امتحان جديد (باستخدام صورة المذكرة والـ AI)</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>نوع الامتحان</label>
+                            <select id="adminExamType" onchange="toggleAdminExamFields()">
+                                <option value="lesson">امتحان على حصة معينة</option>
+                                <option value="comprehensive">امتحان شامل</option>
+                            </select>
+                        </div>
+
+                        <div id="adminExamLessonWrap" class="form-group">
+                            <label>اختر الحصة التابع لها الامتحان</label>
+                            <select id="adminExamLessonSelect"></select>
+                        </div>
+
+                        <div id="adminExamTrackWrap" class="form-group" style="display: none;">
+                            <label>المسار التابع له الامتحان الشامل</label>
+                            <select id="adminExamCompTrack">
+                                <option value="1-sec">الصف الأول الثانوي (عام)</option>
+                                <option value="2-gen">تانية ثانوي - ثانوية عامة</option>
+                                <option value="2-bac">تانية ثانوي - بكالوريا مصرية</option>
+                                <option value="3-gen">تالتة ثانوي - ثانوية عامة</option>
+                                <option value="3-bac">تالتة ثانوي - بكالوريا مصرية</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>مدة الامتحان بالدقائق (اكتب 0 لوقت مفتوح)</label>
+                            <input type="number" id="adminExamDuration" value="0">
+                        </div>
+                    </div>
+
+                    <div id="adminExamTitleWrap" class="form-group" style="display: none;">
+                        <label>عنوان ووصف الامتحان الشامل (مثال: امتحان شامل على الباب الأول)</label>
+                        <input type="text" id="adminExamCompTitle" placeholder="اكتب عنوان الامتحان الشامل">
+                    </div>
+
+                    <!-- صندوق الذكاء الاصطناعي -->
+                    <div class="ai-scanner-box">
+                        <h4 style="color: var(--cyan); margin-bottom: 8px;">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> مساعد الذكاء الاصطناعي (AI Exam Extractor)
+                        </h4>
+                        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 12px;">
+                            ارفع صورة صفحة الأسئلة من المذكرة؛ سيقوم الذكاء الاصطناعي بقراءة الأسئلة وتفنيط الاختيارات وتحديد الإجابة الصحيحة وتجهيز شرح الأخطاء تلقائياً:
+                        </p>
+                        <div class="ai-upload-row">
+                            <input type="file" id="examImageInput" accept="image/*" style="max-width: 340px;">
+                            <button id="extractAiBtn" class="btn btn-cyan" onclick="extractQuestionsWithAI()">
+                                <i class="fa-solid fa-microchip"></i> تحليل الصورة بالـ AI
+                            </button>
+                        </div>
+                        <div id="aiPreviewContainer" style="margin-top: 15px;"></div>
+                    </div>
+
+                    <button class="btn btn-gold" style="margin-top: 16px;" onclick="publishExamAdmin()">
+                        <i class="fa-solid fa-paper-plane"></i> حفظ ونشر الامتحان
+                    </button>
+                </div>
+
+                <!-- جدول الامتحانات المنشورة -->
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-list-check"></i> الامتحانات المنشورة حالياً</h3>
+                    <div class="responsive-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>اسم الامتحان</th>
+                                    <th>النوع / المسار</th>
+                                    <th>الوقت</th>
+                                    <th>عدد الأسئلة</th>
+                                    <th>حذف</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminExamsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            <!-- ================= تبويب 3: أكواد الباكدجات ================= -->
+            <section id="adminCodesSection" class="admin-section" style="display: none;">
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-ticket"></i> توليد أكواد تفعيل الباكدجات</h3>
+                    <div class="code-gen-row">
+                        <div class="form-group" style="flex: 1; min-width: 240px; margin-bottom: 0;">
+                            <label>اختر الباكدج المراد توليد كود له</label>
+                            <select id="adminCodePackageSelect"></select>
+                        </div>
+                        <button class="btn btn-gold" onclick="generateNewCodeAdmin()">
+                            <i class="fa-solid fa-key"></i> توليد كود جديد للباكدج
+                        </button>
+                    </div>
+                </div>
+
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-table-list"></i> سجل الأكواد المُولدة</h3>
+                    <div class="responsive-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>الكود</th>
+                                    <th>الباكدج والمسار</th>
+                                    <th>الحالة</th>
+                                    <th>الصلاحية</th>
+                                    <th>التحكم (نسخ / حذف)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminCodesTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= تبويب 4: الطلاب المسجلين ================= -->
+            <section id="adminStudentsSection" class="admin-section" style="display: none;">
+                <div class="admin-card">
+                    <div class="card-header-search" style="margin-bottom: 16px;">
+                        <h3 style="margin-bottom: 0;"><i class="fa-solid fa-user-graduate"></i> قائمة الطلاب المسجلين بالمنصة</h3>
+                        <input type="text" id="searchStudentInput" class="search-input" placeholder="ابحث بالاسم أو رقم الموبايل..." oninput="renderAdminStudents()">
+                    </div>
+                    <div class="responsive-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>اسم الطالب</th>
+                                    <th>رقم الموبايل</th>
+                                    <th>الصف والمسار</th>
+                                    <th>الباكدجات المفعلة</th>
+                                    <th>حذف الطالب</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminStudentsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= تبويب 5: سجل الدرجات ================= -->
+            <section id="adminGradesSection" class="admin-section" style="display: none;">
+                <div class="admin-card">
+                    <div class="card-header-search" style="margin-bottom: 16px;">
+                        <h3 style="margin-bottom: 0;"><i class="fa-solid fa-square-poll-vertical"></i> درجات الامتحانات المُسلّمة</h3>
+                        <input type="text" id="searchGradeInput" class="search-input" placeholder="ابحث بالطالب أو الامتحان..." oninput="renderAdminGrades()">
+                    </div>
+                    <div class="responsive-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>اسم الطالب</th>
+                                    <th>رقم الموبايل</th>
+                                    <th>الامتحان</th>
+                                    <th>الدرجة</th>
+                                    <th>الحالة</th>
+                                    <th>التحكم (إعادة / حذف)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminGradesTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= تبويب 6: الدفع والإعدادات ================= -->
+            <section id="adminSettingsSection" class="admin-section" style="display: none;">
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-wallet"></i> أرقام الدفع التي تظهر للطلاب</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>رقم فودافون كاش</label>
+                            <input type="text" id="setVodafoneInput" placeholder="010xxxxxxxx">
+                        </div>
+                        <div class="form-group">
+                            <label>عنوان / رقم إنستا باي (InstaPay)</label>
+                            <input type="text" id="setInstapayInput" placeholder="username@instapay">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-robot"></i> مفتاح الذكاء الاصطناعي (Gemini API Key)</h3>
+                    <div class="form-group">
+                        <label>مفتاح Gemini API (لتفعيل قراءة صور المذكرات وشرح الأخطاء)</label>
+                        <input type="text" id="setGeminiKeyInput" placeholder="AIzaSy...">
+                    </div>
+                </div>
+
+                <div class="admin-card">
+                    <h3><i class="fa-solid fa-lock"></i> تغيير بيانات دخول لوحة التحكم</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>اسم المستخدم الجديد للإدارة</label>
+                            <input type="text" id="setAdminUserInput">
+                        </div>
+                        <div class="form-group">
+                            <label>كلمة المرور الجديدة للإدارة (اتركها فارغة لعدم التغيير)</label>
+                            <input type="password" id="setAdminPassInput" placeholder="********">
+                        </div>
+                    </div>
+                    <button class="btn btn-gold" onclick="saveAdminSettings()">
+                        <i class="fa-solid fa-floppy-disk"></i> حفظ كافة الإعدادات
+                    </button>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- ملف الجافاسكريبت الرئيسي -->
+      <script src="js/aapp.js"></script>
+</body>
+</html>
