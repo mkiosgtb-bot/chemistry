@@ -947,7 +947,8 @@ async function extractQuestionsWithAI() {
 حيث correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع)، و has_diagram يكون true فقط إذا كان السؤال يعتمد على رسمة أو شكل بياني في الصورة.`;
 
         try {
-            const response = await fetch("https://googleapis.com", {
+          const baseUrl = "https://generativelanguage.googleapis.com";
+const modelPath = "/v1beta/models/gemini-3.5-flash-lite:generateContent?key="; {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
