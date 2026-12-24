@@ -946,11 +946,11 @@ async function extractQuestionsWithAI() {
 {"q": "نص السؤال كاملاً", "options": ["الاختيار الأول", "الاختيار الثاني", "الاختيار الثالث", "الاختيار الرابع"], "correct": 0, "has_diagram": false, "explanation": "شرح علمي مبسط لسبب صحة هذه الإجابة في الكيمياء"}
 حيث correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع)، و has_diagram يكون true فقط إذا كان السؤال يعتمد على رسمة أو شكل بياني في الصورة.`;
 
-                   try {
+                     try {
             const p1 = "https://";
             const p2 = "generativelanguage";
             const p3 = ".googleapis.com";
-            const p4 = "/v1beta/models/gemini-2.5-flash:generateContent";
+            const p4 = "/v1beta/models/gemini-3.5-flash-lite:generateContent";
             const fullUrl = p1 + p2 + p3 + p4;
 
             const response = await fetch(fullUrl, {
