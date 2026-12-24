@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة مستر عمرو عمر | الكيمياء للثانوية العامة والبكالوريا</title>
+    <!-- خطوط جوجل والأيقونات -->
+    <link rel="stylesheet" href="css/all.min.css">
+    <!-- ملف التنسيق -->
+    <link rel="stylesheet" href="css/style.css">
+    <!-- مكتبة Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+
+    <!-- ================= الهيدر ================= -->
+    <header class="main-header">
+        <div class="header-container">
+            <div class="brand-logo" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                <div class="logo-icon-wrap">
+                    <i class="fa-solid fa-flask-vial"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>مستر عمرو عمر</h1>
+                    <span>عالم الكيمياء | عام وبكالوريا</span>
+                </div>
+            </div>
+
+            <button class="mobile-menu-btn" onclick="toggleMobileMenu()">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <nav id="navLinks" class="nav-links">
+                <button class="nav-btn" onclick="toggleMobileMenu(false); scrollToSection('tracksSection')">
+                    <i class="fa-solid fa-graduation-cap"></i> المسارات الدراسية
+                </button>
+                <button class="nav-btn btn-comp-nav" onclick="toggleMobileMenu(false); openComprehensiveModal()">
+                    <i class="fa-solid fa-file-signature"></i> الامتحانات الشاملة
+                </button>
+                <button id="headerAuthBtn" class="nav-btn btn-auth-nav" onclick="toggleMobileMenu(false); openAuthModal()">
+                    <i class="fa-solid fa-user-graduate"></i> تسجيل / دخول الطالب
+                </button>
+                <a href="admin.html" class="nav-btn btn-admin-nav">
+                    <i class="fa-solid fa-shield-halved"></i> لوحة التحكم
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ================= الواجهة الرئيسية (Hero) ================= -->
+    <section class="hero-section">
+        <div class="hero-container">
+            <div class="hero-content">
+                <div class="hero-badge">
+                    <i class="fa-solid fa-atom"></i> المنصة الرسمية لمادة الكيمياء في مصر
+                </div>
+                <h2>افهم الكيمياء صح.. وضمن <span>الدرجة النهائية</span> مع مستر عمرو عمر</h2>
+                <p>شرح مبسط، تفاعلات ومعادلات بأحدث الطرق، مذكرات شاملة، وامتحانات إلكترونية مدعومة بالذكاء الاصطناعي لطلاب الثانوية العامة والبكالوريا المصرية.</p>
+                <div class="hero-actions">
+                    <button class="btn btn-gold btn-lg" onclick="scrollToSection('tracksSection')">
+                        <i class="fa-solid fa-rocket"></i> ابدأ المذاكرة الآن
+                    </button>
+                    <button class="btn btn-cyan btn-lg" onclick="openComprehensiveModal()">
+                        <i class="fa-solid fa-award"></i> الامتحانات الشاملة
+                    </button>
+                </div>
+            </div>
+
+            <div class="hero-image-box">
+                <div class="floating-card card-top">
+                    <i class="fa-solid fa-flask"></i>
+                    <span>نظام العام والبكالوريا</span>
+                </div>
+                <div class="teacher-frame">
+                    <img src="image/WhatsApp Image 2026-12-23 at 5.47.58 AM.jpeg" alt="مستر عمرو عمر - أستاذ الكيمياء">
+                </div>
+                
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= شريط لوحة الطالب بعد تسجيل الدخول ================= -->
+    <div class="container">
+        <div id="studentDashboardBar" class="student-bar" style="display: none;">
+            <div class="student-info">
+                <div class="student-avatar">
+                    <i class="fa-solid fa-user-astronaut"></i>
+                </div>
+                <div>
+                    <h3 id="studentWelcomeName">أهلاً بك يا بطل</h3>
+                    <div class="student-meta">
+                        <span id="studentTrackBadge" class="badge badge-cyan">المسار</span>
+                        <span id="studentSubBadge" class="badge badge-warning">حالة الاشتراك</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="student-actions">
+                <div class="code-activate-group">
+                    <input type="text" id="barCodeInput" placeholder="أدخل كود تفعيل الباكدج هنا...">
+                    <button class="btn btn-gold" onclick="activateCodeFromBar()">
+                        <i class="fa-solid fa-key"></i> تفعيل
+                    </button>
+                </div>
+                <button class="btn btn-danger-outline btn-sm" onclick="logoutStudent()">
+                    <i class="fa-solid fa-right-from-bracket"></i> تسجيل خروج
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- ================= قسم اختيار الصفوف والمسارات ================= -->
+    <section id="tracksSection" class="section-block container">
+        <div class="section-header">
+            <h2><i class="fa-solid fa-layer-group"></i> اختر صفك ونظامك الدراسي</h2>
+            <p>محتوى مخصص بدقة حسب منهج الثانوية العامة ونظام البكالوريا المصرية</p>
+        </div>
+
+        <div class="tracks-grid">
+            <div class="track-card" onclick="selectTrack('1-sec', this)">
+                <div class="track-icon"><i class="fa-solid fa-1"></i></div>
+                <h3>الصف الأول الثانوي</h3>
+                <p>النظام الأساسي الموحد</p>
+                <span class="track-tag">عام</span>
+            </div>
+
+            <div class="track-card" onclick="selectTrack('2-gen', this)">
+                <div class="track-icon"><i class="fa-solid fa-2"></i></div>
+                <h3>تانية ثانوي (عام)</h3>
+                <p>نظام الثانوية العامة</p>
+                <span class="track-tag">ثانوية عامة</span>
+            </div>
+
+            <div class="track-card" onclick="selectTrack('2-bac', this)">
+                <div class="track-icon icon-cyan"><i class="fa-solid fa-dna"></i></div>
+                <h3>تانية ثانوي (بكالوريا)</h3>
+                <p>مسار الطب والهندسة</p>
+                <span class="track-tag tag-bac">البكالوريا المصرية</span>
+            </div>
+
+            <div class="track-card" onclick="selectTrack('3-gen', this)">
+                <div class="track-icon"><i class="fa-solid fa-3"></i></div>
+                <h3>تالتة ثانوي (عام)</h3>
+                <p>نظام الثانوية العامة</p>
+                <span class="track-tag">ثانوية عامة</span>
+            </div>
+
+            <div class="track-card" onclick="selectTrack('3-bac', this)">
+                <div class="track-icon icon-cyan"><i class="fa-solid fa-microscope"></i></div>
+                <h3>تالتة ثانوي (بكالوريا)</h3>
+                <p>تخصص الكيمياء المتقدم</p>
+                <span class="track-tag tag-bac">البكالوريا المصرية</span>
+            </div>
+
+            <div class="track-card" onclick="openComprehensiveModal()">
+                <div class="track-icon icon-cyan"><i class="fa-solid fa-trophy"></i></div>
+                <h3>الامتحانات الشاملة</h3>
+                <p>اختبر مستواك في المنهج كامل</p>
+                <span class="track-tag tag-cyan">اختر مسارك وابدأ</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= قسم عرض الباكدجات والحصص ================= -->
+    <section id="lessonsSection" class="section-block container">
+        <div class="section-header flex-header">
+            <div>
+                <h2 id="currentTrackTitle"><i class="fa-solid fa-box-open"></i> الباكدجات والحصص المتاحة</h2>
+                <p>اختر صفك من الأعلى لعرض الباكدجات الشهرية، أو افتح الباكدج لمشاهدة الشرح والامتحانات</p>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="resetHomeFilter()">
+                <i class="fa-solid fa-rotate"></i> عرض كل الصفوف
+            </button>
+        </div>
+
+        <!-- شبكة عرض الباكدجات -->
+        <div id="packagesGrid" class="tracks-grid" style="margin-bottom: 30px;"></div>
+
+        <!-- مؤشر التحميل وشبكة الحصص -->
+        <div id="lessonsLoader" class="loader-box" style="display: none;">
+            <i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل المحتوى...
+        </div>
+        <div id="lessonsGrid" class="lessons-grid"></div>
+    </section>
+
+    <!-- ================= الفوتر ================= -->
+    <footer class="main-footer">
+        <div class="container">
+            <p>© 2026 منصة مستر عمرو عمر للكيمياء - جميع الحقوق محفوظة</p>
+        </div>
+    </footer>
+    <!-- ================= نافذة تسجيل الدخول وإنشاء الحساب ================= -->
+    <div id="studentAuthModal" class="modal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeModal('studentAuthModal')">&times;</button>
+            <div class="auth-tabs">
+                <button id="tabLoginBtn" class="auth-tab-btn active" onclick="switchAuthMode('login')">تسجيل الدخول</button>
+                <button id="tabRegisterBtn" class="auth-tab-btn" onclick="switchAuthMode('register')">حساب جديد</button>
+            </div>
+
+            <!-- نموذج الدخول -->
+            <form id="studentLoginForm" onsubmit="handleStudentLogin(event)">
+                <div class="form-group">
+                    <label>رقم الموبايل</label>
+                    <input type="tel" id="loginPhone" required placeholder="01xxxxxxxxx">
+                </div>
+                <div class="form-group">
+                    <label>كلمة المرور (الباسورد)</label>
+                    <input type="password" id="loginPass" required placeholder="********">
+                </div>
+                <p style="font-size: 0.82rem; color: var(--gold); margin-bottom: 14px;">
+                    <i class="fa-solid fa-circle-info"></i> يُسمح بفتح الحساب على جهاز واحد فقط في نفس الوقت.
+                </p>
+                <button type="submit" class="btn btn-gold btn-block">دخول للمنصة</button>
+            </form>
+
+            <!-- نموذج التسجيل -->
+            <form id="studentRegisterForm" style="display: none;" onsubmit="handleStudentRegister(event)">
+                <div class="form-group">
+                    <label>اسم الطالب ثلاثي</label>
+                    <input type="text" id="regName" required placeholder="اكتب اسمك بالكامل">
+                </div>
+                <div class="form-group">
+                    <label>رقم الموبايل</label>
+                    <input type="tel" id="regPhone" required placeholder="01xxxxxxxxx">
+                </div>
+                <div class="form-group">
+                    <label>اختر كلمة مرور (باسورد)</label>
+                    <input type="password" id="regPass" required placeholder="اكتب كلمة مرور قوية">
+                </div>
+                <div class="form-group">
+                    <label>الصف والنظام الدراسي</label>
+                    <select id="regTrack" required>
+                        <option value="1-sec">الصف الأول الثانوي (عام)</option>
+                        <option value="2-gen">تانية ثانوي - ثانوية عامة</option>
+                        <option value="2-bac">تانية ثانوي - بكالوريا مصرية</option>
+                        <option value="3-gen">تالتة ثانوي - ثانوية عامة</option>
+                        <option value="3-bac">تالتة ثانوي - بكالوريا مصرية</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-gold btn-block">إنشاء الحساب والدخول</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= نافذة تفعيل كود الباكدج والدفع ================= -->
+    <div id="paymentModal" class="modal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeModal('paymentModal')">&times;</button>
+            <h2 style="color: var(--gold-light); margin-bottom: 8px;">
+                <i class="fa-solid fa-lock"></i> محتوى مغلق - تفعيل الباكدج
+            </h2>
+            <p id="payModalPackageName" style="color: var(--cyan); font-weight: 700; margin-bottom: 10px;"></p>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 14px;">
+                لفتح جميع فيديوهات ومذكرات وامتحانات هذا الباكدج، حول قيمة الاشتراك على:
+            </p>
+
+            <div class="payment-methods-box">
+                <div class="pay-item">
+                    <span><i class="fa-solid fa-wallet" style="color: var(--danger);"></i> فودافون كاش:</span>
+                    <strong id="displayVodafone" class="copyable-text" onclick="copyText(this.innerText)">جاري التحميل...</strong>
+                </div>
+                <div class="pay-item">
+                    <span><i class="fa-solid fa-building-columns" style="color: var(--cyan);"></i> إنستا باي (InstaPay):</span>
+                    <strong id="displayInstapay" class="copyable-text" onclick="copyText(this.innerText)">جاري التحميل...</strong>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 18px;">
+                <label>معاك كود تفعيل هذا الباكدج؟ اكتبه هنا:</label>
+                <div style="display: flex; gap: 8px;">
+                    <input type="text" id="modalCodeInput" placeholder="أدخل الكود هنا...">
+                    <button class="btn btn-gold" onclick="activateCodeFromModal()">تفعيل الكود</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= نافذة مشغل الفيديو الذكي ================= -->
+    <div id="videoPlayerModal" class="modal">
+        <div class="modal-content modal-lg">
+            <button class="close-modal" onclick="closeVideoModal()">&times;</button>
+            <h3 id="videoModalTitle" style="color: var(--gold-light); margin-bottom: 14px; padding-left: 35px;">عنوان الحصة</h3>
+            <div id="videoEmbedContainer" class="video-wrapper"></div>
+        </div>
+    </div>
+
+    <!-- ================= نافذة الامتحانات الشاملة ================= -->
+    <div id="comprehensiveModal" class="modal">
+        <div class="modal-content modal-lg">
+            <button class="close-modal" onclick="closeModal('comprehensiveModal')">&times;</button>
+            <h2 style="color: var(--cyan); margin-bottom: 8px;">
+                <i class="fa-solid fa-file-signature"></i> قسم الامتحانات الشاملة
+            </h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 14px;">
+                اختر مسارك لعرض الامتحانات الشاملة الخاصة بك:
+            </p>
+            <div class="form-group">
+                <select id="compTrackFilter" onchange="renderComprehensiveExams()">
+                    <option value="ALL">جميع المسارات</option>
+                    <option value="1-sec">الصف الأول الثانوي (عام)</option>
+                    <option value="2-gen">تانية ثانوي - ثانوية عامة</option>
+                    <option value="2-bac">تانية ثانوي - بكالوريا مصرية</option>
+                    <option value="3-gen">تالتة ثانوي - ثانوية عامة</option>
+                    <option value="3-bac">تالتة ثانوي - بكالوريا مصرية</option>
+                </select>
+            </div>
+            <div id="compExamsContainer"></div>
+        </div>
+    </div>
+
+    <!-- ================= نافذة أداء الامتحان التفاعلي ================= -->
+    <div id="examTakingModal" class="modal">
+        <div class="modal-content modal-lg">
+            <div class="exam-top-bar">
+                <div>
+                    <h3 id="activeExamTitle" style="color: var(--gold-light);">اسم الامتحان</h3>
+                    <span id="examTimerBadge" class="timer-badge">الوقت: مفتوح</span>
+                </div>
+                <button class="close-modal static-close" onclick="confirmExitExam()">&times;</button>
+            </div>
+
+            <!-- شريط أرقام الأسئلة -->
+            <div id="questionNavBar" class="q-nav-bar"></div>
+
+            <!-- شاشة السؤال الحالي -->
+            <div id="singleQuestionStage" class="q-stage"></div>
+
+            <!-- شاشة النتيجة وشرح الذكاء الاصطناعي -->
+            <div id="examResultStage" style="display: none;"></div>
+
+            <!-- أزرار التنقل والتسليم -->
+            <div class="exam-footer-controls">
+                <button id="prevQBtn" class="btn btn-outline" onclick="navigateQuestion(-1)">
+                    <i class="fa-solid fa-arrow-right"></i> السابق
+                </button>
+                <button id="nextQBtn" class="btn btn-outline" onclick="navigateQuestion(1)">
+                    التالي <i class="fa-solid fa-arrow-left"></i>
+                </button>
+                <button id="submitExamBtn" class="btn btn-gold" onclick="attemptSubmitExam()">
+                    <i class="fa-solid fa-paper-plane"></i> تسليم الامتحان
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= نافذة تكبير صور الرسومات في الامتحان ================= -->
+    <div id="imageZoomModal" class="zoom-modal" onclick="closeImageZoom()">
+        <button class="close-zoom" onclick="closeImageZoom()">&times; إغلاق التكبير</button>
+        <img id="zoomedImgTarget" src="" alt="صورة السؤال مكبرة" onclick="event.stopPropagation(); toggleZoomScale(this)">
+        <p class="zoom-hint">اضغط على الصورة للتكبير والتصغير</p>
+    </div>
+
+    <!-- ملف الجافاسكريبت الرئيسي -->
+    <script src="js/aapp.js"></script>
+</body>
+</html>
