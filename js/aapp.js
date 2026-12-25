@@ -1307,3 +1307,14 @@ function copyText(txt) {
     navigator.clipboard.writeText(txt);
     alert(`تم النسخ: ${txt}`);
 }
+// إزالة أي لون أحمر من دروع الفيديو تلقائياً مع إبقاء الحماية شغالة
+setInterval(() => {
+    const modal = document.getElementById('videoPlayerModal');
+    if (modal && modal.style.display === 'flex') {
+        modal.querySelectorAll('div').forEach(div => {
+            if (div.style.background && div.style.background.includes('239')) {
+                div.style.background = 'transparent';
+            }
+        });
+    }
+}, 200);
