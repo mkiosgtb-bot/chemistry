@@ -428,10 +428,10 @@ function openSmartVideo(lessonId, canAccess) {
 
     // دروع الحماية (أعلى يمين ويسار + أسفل يمين ويسار بلون أحمر خفيف للتجربة)
        // دروع الحماية الشفافة (تغطي الأعلى بالكامل + الأسفل بالكامل ما عدا أزرار التشغيل والتكبير وشريط التقديم)
+       // دروع الحماية الشفافة (ممتدة بالكامل من اليمين للشمال)
     const shields = `
-        <div oncontextmenu="return false;" style="position:absolute; top:0; right:0; width:50%; height:65px; z-index:9999; background:transparent;"></div>
-        <div oncontextmenu="return false;" style="position:absolute; top:0; left:0; width:50%; height:65px; z-index:9999; background:transparent;"></div>
-        <div oncontextmenu="return false;" style="position:absolute; bottom:0; left:48px; right:48px; height:40px; z-index:9999; background:transparent;"></div>
+        <div oncontextmenu="return false;" style="position:absolute; top:0; left:0; width:100%; height:65px; z-index:9999; background:transparent;"></div>
+        <div oncontextmenu="return false;" style="position:absolute; bottom:0; left:46px; width:calc(100% - 92px); height:40px; z-index:9999; background:transparent;"></div>
     `;
 
 
