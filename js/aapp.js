@@ -448,8 +448,7 @@ function parseVideoUrlToEmbed(url) {
     const directShields = `
         <div oncontextmenu="return false;" style="position:absolute; top:0; right:0; width:150px; height:62px; z-index:999; background:transparent;"></div>
         <div oncontextmenu="return false;" style="position:absolute; top:0; left:0; right:150px; height:62px; z-index:999; background:transparent;"></div>
-        <div oncontextmenu="return false;" style="position:absolute; bottom:0; right:42px; width:150px; height:44px; z-index:999; background:rgba(239,68,68,0.28);"></div>
-        <div oncontextmenu="return false;" style="position:absolute; bottom:0; left:42px; width:150px; height:44px; z-index:999; background:rgba(239,68,68,0.28);"></div>
+
     `;
 
     // 1. روابط يوتيوب بكل أشكالها
