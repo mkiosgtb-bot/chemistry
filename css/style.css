@@ -1125,3 +1125,15 @@ input:focus, select:focus, textarea:focus {
     z-index: 99999;
     background: rgba(239, 68, 68, 0.35);
 }
+
+.video-wrapper::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    z-index: 2147483647;
+    background: transparent;
+}
+
