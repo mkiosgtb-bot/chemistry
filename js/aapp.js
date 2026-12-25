@@ -432,35 +432,50 @@ function parseVideoUrlToEmbed(url) {
     if (!url) return '<p style="color:#fff; padding:20px; text-align:center;">رابط الفيديو غير متاح</p>';
     const cleanUrl = url.trim();
 
-    // 1. روابط يوتيوب بكل أشكالها (موبايل، كمبيوتر، شورتس، لايف، تضمين)
+    // دروع الحماية الأربعة (أعلى يمين ويسار + أسفل يمين ويسار)
+    const fourShieldsHtml = `
+        <div class="shield-top-right" oncontextmenu="return false;"></div>
+        <div class="shield-top-left" oncontextmenu="return false;"></div>
+        <div class="shield-bottom-right" oncontextmenu="return false;"></div>
+        <div class="shield-bottom-left" oncontextmenu="return false;"></div>
+    `;
+
+    // 1. روابط يوتيوب بكل أشكالها
     const ytMatch = cleanUrl.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
     if (ytMatch && ytMatch[1]) {
-        const ytEmbed = ["https://www.", "youtube", ".com/embed/", ytMatch[1], "?autoplay=1&rel=0&modestbranding=1&playsinline=1"].join("");
-        return `<iframe src="${ytEmbed}" title="مشغل الحصة" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+        const ytEmbed = ["https://www.", "youtube-nocookie", ".com/embed/", ytMatch[1], "?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1"].join("");
+        return `
+            ${fourShieldsHtml}
+            <iframe src="${ytEmbed}" title="مشغل الحصة" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        `;
     }
 
-    // 2. روابط جوجل درايف بكل أشكالها
+    // 2. روابط جوجل درايف
     const driveMatch = cleanUrl.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/);
     if (driveMatch && driveMatch[1]) {
         const driveEmbed = ["https://drive.", "google", ".com/file/d/", driveMatch[1], "/preview"].join("");
-        return `<iframe src="${driveEmbed}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+        return `
+            <div class="shield-top-right" style="width: 80px;" oncontextmenu="return false;"></div>
+            <iframe src="${driveEmbed}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>
+        `;
     }
 
     // 3. روابط فيميو (Vimeo)
     const vimeoMatch = cleanUrl.match(/vimeo\.com\/(?:video\/)?(\d+)/);
     if (vimeoMatch && vimeoMatch[1]) {
-        const vimeoEmbed = ["https://player.", "vimeo", ".com/video/", vimeoMatch[1], "?autoplay=1"].join("");
+        const vimeoEmbed = ["https://player.", "vimeo", ".com/video/", vimeoMatch[1], "?autoplay=1&title=0&byline=0&portrait=0"].join("");
         return `<iframe src="${vimeoEmbed}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
     }
 
-    // 4. ملفات فيديو مباشرة MP4 / WebM
+    // 4. ملفات فيديو مباشرة MP4
     if (cleanUrl.match(/\.(mp4|webm|ogg)(\?.*)?$/i)) {
-        return `<video src="${cleanUrl}" controls autoplay playsinline style="width:100%; height:100%;"></video>`;
+        return `<video src="${cleanUrl}" controls controlsList="nodownload" oncontextmenu="return false;" autoplay playsinline style="width:100%; height:100%;"></video>`;
     }
 
-    // 5. أي رابط تضمين خارجي آخر
     return `<iframe src="${cleanUrl}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
 }
+
+
 
 
 
