@@ -424,9 +424,20 @@ function openSmartVideo(lessonId, canAccess) {
 
     document.getElementById('videoModalTitle').innerText = lesson.title;
     const container = document.getElementById('videoEmbedContainer');
-    container.innerHTML = parseVideoUrlToEmbed(lesson.video_url);
+    container.style.position = 'relative';
+
+    // دروع الحماية (أعلى يمين ويسار + أسفل يمين ويسار بلون أحمر خفيف للتجربة)
+    const shields = `
+        <div oncontextmenu="return false;" style="position:absolute; top:0; right:0; width:160px; height:62px; z-index:9999; background:transparent;"></div>
+        <div oncontextmenu="return false;" style="position:absolute; top:0; left:0; right:160px; height:62px; z-index:9999; background:transparent;"></div>
+        <div oncontextmenu="return false;" style="position:absolute; bottom:0; right:42px; width:155px; height:44px; z-index:9999; background:rgba(239,68,68,0.35);"></div>
+        <div oncontextmenu="return false;" style="position:absolute; bottom:0; left:42px; width:155px; height:44px; z-index:9999; background:rgba(239,68,68,0.35);"></div>
+    `;
+
+    container.innerHTML = shields + parseVideoUrlToEmbed(lesson.video_url);
     document.getElementById('videoPlayerModal').style.display = 'flex';
 }
+
 
 function parseVideoUrlToEmbed(url) {
     if (!url) return '<p style="color:#fff; padding:20px; text-align:center;">رابط الفيديو غير متاح</p>';
