@@ -432,12 +432,12 @@ function parseVideoUrlToEmbed(url) {
     if (!url) return '<p style="color:#fff; padding:20px; text-align:center;">رابط الفيديو غير متاح</p>';
     const cleanUrl = url.trim();
 
-    // دروع الحماية الأربعة (أعلى يمين ويسار + أسفل يمين ويسار)
-    const fourShieldsHtml = `
-        <div class="shield-top-right" oncontextmenu="return false;"></div>
-        <div class="shield-top-left" oncontextmenu="return false;"></div>
-        <div class="shield-bottom-right" oncontextmenu="return false;"></div>
-        <div class="shield-bottom-left" oncontextmenu="return false;"></div>
+    // دروع الحماية مدمجة مباشرة (أعلى يمين ويسار + أسفل يمين ويسار)
+    const directShields = `
+        <div oncontextmenu="return false;" style="position:absolute; top:0; right:0; width:150px; height:62px; z-index:999; background:transparent;"></div>
+        <div oncontextmenu="return false;" style="position:absolute; top:0; left:0; right:150px; height:62px; z-index:999; background:transparent;"></div>
+        <div oncontextmenu="return false;" style="position:absolute; bottom:0; right:42px; width:150px; height:44px; z-index:999; background:rgba(239,68,68,0.28);"></div>
+        <div oncontextmenu="return false;" style="position:absolute; bottom:0; left:42px; width:150px; height:44px; z-index:999; background:rgba(239,68,68,0.28);"></div>
     `;
 
     // 1. روابط يوتيوب بكل أشكالها
@@ -445,7 +445,7 @@ function parseVideoUrlToEmbed(url) {
     if (ytMatch && ytMatch[1]) {
         const ytEmbed = ["https://www.", "youtube-nocookie", ".com/embed/", ytMatch[1], "?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1"].join("");
         return `
-            ${fourShieldsHtml}
+            ${directShields}
             <iframe src="${ytEmbed}" title="مشغل الحصة" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         `;
     }
@@ -455,7 +455,7 @@ function parseVideoUrlToEmbed(url) {
     if (driveMatch && driveMatch[1]) {
         const driveEmbed = ["https://drive.", "google", ".com/file/d/", driveMatch[1], "/preview"].join("");
         return `
-            <div class="shield-top-right" style="width: 80px;" oncontextmenu="return false;"></div>
+            <div oncontextmenu="return false;" style="position:absolute; top:0; right:0; width:80px; height:62px; z-index:999; background:transparent;"></div>
             <iframe src="${driveEmbed}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>
         `;
     }
@@ -474,6 +474,7 @@ function parseVideoUrlToEmbed(url) {
 
     return `<iframe src="${cleanUrl}" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
 }
+
 
 
 
