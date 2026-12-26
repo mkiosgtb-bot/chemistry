@@ -1005,7 +1005,7 @@ async function extractQuestionsWithAI() {
             const p1 = "https://";
             const p2 = "generativelanguage";
             const p3 = ".googleapis.com";
-            const p4 = "/v1beta/models/gemini-2.5-flash-lite:generateContent";
+            const p4 = "/v1beta/models/gemini-3.5-flash-lite:generateContent";
             const fullUrl = p1 + p2 + p3 + p4;
 
             const response = await fetch(fullUrl, {
