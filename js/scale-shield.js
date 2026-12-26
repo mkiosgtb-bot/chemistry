@@ -20,7 +20,7 @@
         catch { return str; }
     }
 
-    // 1. إدارة الكاش والتحديث الذكي للفيديوهات (توزيع 1-120 ثانية دائماً لحماية السيرفر)
+    // 1. الفتح الفوري في الثانية الأولى عند الهدوء، والانتقال لتوزيع الضغط تلقائياً عند الزحام فقط
     window.fetchPlatformContent = async function () {
         const loader = document.getElementById('lessonsLoader');
         const cachedRaw = localStorage.getItem(CACHE_KEY);
@@ -54,13 +54,31 @@
                             await syncAndEncryptContentToCache();
                         }
                     } catch { }
-                }, randDelay(1, 120));
+                }, randDelay(5, 60));
                 return;
             } catch {
                 localStorage.removeItem(CACHE_KEY);
             }
         }
 
+        // محاولة فورية في الثانية الأولى (بمهلة 2.5 ثانية) طالما السيرفر غير مزدحم
+        if (loader) {
+            loader.style.display = 'block';
+            loader.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل الحصص...`;
+        }
+
+        let loadedFast = false;
+        await Promise.race([
+            syncAndEncryptContentToCache().then(() => { loadedFast = true; }).catch(() => {}),
+            new Promise(r => setTimeout(r, 2500))
+        ]);
+
+        if (loadedFast) {
+            if (loader) loader.style.display = 'none';
+            return;
+        }
+
+        // إذا تأخر السيرفر (وجود ضغط حقيقي) -> تفعيل رسالة التجهيز وتوزيع الضغط حتى دقيقتين
         if (loader) {
             loader.style.display = 'block';
             loader.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري تجهيز قاعة المحاضرات... قد يستغرق الأمر من دقيقة إلى دقيقتين بسبب ضغط الدخول`;
@@ -125,22 +143,30 @@
     window.openPdfLink = function (url, canAccess) {
         origOpenPdfLink(decUrl(url), canAccess);
     };
-
-    // 3. حفظ إجابات الطالب تلقائياً عند أي تغيير أو اختيار داخل نافذة الامتحان
-    function saveLiveExamState() {
+    // 3. حفظ إجابات الطالب ووقت انتهاء الامتحان الفعلي (endTime)
+    function saveLiveExamState(customEndTime = null) {
         if (!activeExam || !currentStudent) return;
         sessionStorage.setItem(EXAM_TAB_SESSION, '1');
+        const prev = JSON.parse(localStorage.getItem(EXAM_BACKUP_KEY) || '{}');
+        let endTime = customEndTime || prev.endTime || null;
+
+        // تثبيت وقت الانتهاء بالساعة والدقيقة والثانية عند أول دخول للامتحان
+        if (!endTime && Number(activeExam.duration) > 0) {
+            endTime = Date.now() + Number(activeExam.duration) * 60 * 1000;
+        }
+
         localStorage.setItem(EXAM_BACKUP_KEY, JSON.stringify({
             exam: activeExam,
             answers: studentAnswers,
             qIndex: currentQIndex,
-            student: currentStudent
+            student: currentStudent,
+            endTime: endTime
         }));
     }
 
     document.addEventListener('change', (e) => {
         if (e.target && e.target.name === 'activeQOption') {
-            setTimeout(saveLiveExamState, 50);
+            setTimeout(() => saveLiveExamState(), 50);
         }
     });
 
@@ -156,11 +182,13 @@
         await origStartExam(examId, canAccess);
         setTimeout(() => {
             if (document.getElementById('examTakingModal').style.display === 'flex' && activeExam) {
-                saveLiveExamState();
+                const endTime = Number(activeExam.duration) > 0 ? Date.now() + Number(activeExam.duration) * 60 * 1000 : null;
+                saveLiveExamState(endTime);
             }
         }, 150);
     };
-    // 4. تسليم الامتحان بتأخير عشوائي (5 ثوانٍ إلى 300 ثانية دائماً) + مسح الدرجة من الموبايل فور الاستلام
+
+    // 4. تسليم الامتحان بتأخير عشوائي + مسح الدرجة من الموبايل فور الاستلام
     window.finalizeExamSubmission = async function () {
         if (examTimer) clearInterval(examTimer);
         if (!activeExam || !currentStudent) return;
@@ -225,12 +253,10 @@
             </div>
         `;
 
-        // تأخير عشوائي من 5 ثوانٍ إلى 300 ثانية (5 دقائق) دائماً لتوزيع الضغط
         setTimeout(async () => {
             await sendGradeAndWipeMobile(payload, reviewHtml);
         }, randDelay(5, 300));
     };
-
     async function sendGradeAndWipeMobile(payload, reviewHtml) {
         try {
             const delRes = await db.from('grades').delete().eq('student_id', payload.student_id).eq('exam_id', payload.exam_id);
@@ -271,7 +297,7 @@
         }
     };
 
-    // 5. الفحص الفوري المباشر عند فتح الصفحة أو العودة إليها (لتمييز Refresh عن إغلاق التاب)
+    // 5. الفحص الفوري المباشر (تمييز Refresh واستكمال العداد التنازلي عن إغلاق التاب)
     function runBootAndExitRecovery() {
         const pendingRaw = localStorage.getItem(PENDING_SYNC_KEY);
         if (pendingRaw) {
@@ -291,7 +317,7 @@
             const isRefresh = sessionStorage.getItem(EXAM_TAB_SESSION) === '1';
 
             if (isRefresh) {
-                // حالة Refresh في نفس التاب: استرجاع الامتحان والإجابات بصمت
+                // حالة Refresh في نفس التاب: استرجاع الامتحان والإجابات والعداد التنازلي من نفس الثانية
                 setTimeout(() => {
                     activeExam = backup.exam;
                     studentAnswers = backup.answers || {};
@@ -301,6 +327,29 @@
                     document.getElementById('singleQuestionStage').style.display = 'block';
                     document.getElementById('questionNavBar').style.display = 'flex';
                     document.querySelector('.exam-footer-controls').style.display = 'flex';
+
+                    if (examTimer) clearInterval(examTimer);
+                    const timerBadge = document.getElementById('examTimerBadge');
+                    if (backup.endTime) {
+                        timerBadge.style.color = "var(--danger)";
+                        const tick = () => {
+                            const rem = Math.floor((backup.endTime - Date.now()) / 1000);
+                            if (rem <= 0) {
+                                clearInterval(examTimer);
+                                finalizeExamSubmission();
+                                return;
+                            }
+                            const m = Math.floor(rem / 60);
+                            const s = rem % 60;
+                            timerBadge.innerText = `الوقت المتبقي: ${m}:${s < 10 ? '0' + s : s}`;
+                        };
+                        tick();
+                        examTimer = setInterval(tick, 1000);
+                    } else {
+                        timerBadge.innerText = "الوقت: مفتوح بدون حد زمني";
+                        timerBadge.style.color = "var(--success)";
+                    }
+
                     renderQuestionNavigator();
                     renderSingleQuestion();
                     document.getElementById('examTakingModal').style.display = 'flex';
