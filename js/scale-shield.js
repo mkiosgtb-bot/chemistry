@@ -554,5 +554,35 @@
         }
     }, true);
 
+    // إظهار إشعار خفيف للطالب عند نزول محتوى جديد (حصة أو امتحان شامل)
+    function showUpdateToast(msg) {
+        const old = document.getElementById('smartUpdateToast');
+        if (old) old.remove();
+
+        const toast = document.createElement('div');
+        toast.id = 'smartUpdateToast';
+        toast.style.cssText = 'position:fixed; bottom:20px; left:20px; background:var(--bg-card); border:1px solid var(--cyan); color:var(--text-main); padding:12px 18px; border-radius:12px; z-index:99999; box-shadow:0 10px 25px rgba(0,0,0,0.6); display:flex; align-items:center; gap:10px; font-size:0.9rem; font-weight:700;';
+        toast.innerHTML = `<i class="fa-solid fa-bell" style="color:var(--gold);"></i> <span>${msg}</span>`;
+        document.body.appendChild(toast);
+
+        setTimeout(() => {
+            if (toast) toast.remove();
+        }, 5000);
+    }
+
+    // تحديث تلقائي للقائمة المفتوحة وإظهار الإشعار فور وصول الجديد
+    const origRenderLessons = window.renderPackagesAndLessons;
+    let firstRenderDone = false;
+    window.renderPackagesAndLessons = function () {
+        origRenderLessons();
+        if (typeof renderComprehensiveExams === 'function' && document.getElementById('comprehensiveModal')?.style.display === 'flex') {
+            renderComprehensiveExams();
+        }
+        if (firstRenderDone) {
+            showUpdateToast('تم تحديث القائمة وإضافة أحدث الحصص والامتحانات!');
+        }
+        firstRenderDone = true;
+    };
+
     
 })();
