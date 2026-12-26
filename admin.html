@@ -411,34 +411,24 @@
     </div>
 
     <!-- ملف الجافاسكريبت الرئيسي -->
-      <script src="js/aapp.js"></script>
+      <!-- نافذة قص الصور المدمجة للموبايل والكمبيوتر -->
+    <div id="imageCropperModal" class="modal" style="z-index: 99999;">
+        <div class="modal-content" style="max-width: 550px; text-align: center;">
+            <h3 style="color: var(--gold-light); margin-bottom: 8px;"><i class="fa-solid fa-crop-simple"></i> قص وتحديد الرسمة</h3>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 10px;">اسحب بإصبعك أو الماوس لتحديد الجزء المطلوب قصه من الصفحة</p>
+            <div style="position: relative; display: inline-block; max-width: 100%; overflow: hidden; border: 2px solid var(--cyan); border-radius: 8px; touch-action: none;">
+                <canvas id="cropCanvas" style="max-width: 100%; display: block; cursor: crosshair;"></canvas>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 14px;">
+                <button type="button" class="btn btn-gold" style="flex: 1;" onclick="confirmImageCrop()"><i class="fa-solid fa-check"></i> اعتماد وقص الرسمة</button>
+                <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closeImageCropper()">إلغاء</button>
+            </div>
+        </div>
+    </div>
 
-    <script>
-        // تنظيف صور الصفحات التلقائية الثقيلة قبل نشر الامتحان لتوفير مساحة قاعدة البيانات
-        document.addEventListener('DOMContentLoaded', () => {
-            const origPublish = window.publishExamAdmin;
-            if (typeof origPublish === 'function') {
-                window.publishExamAdmin = async function () {
-                    if (Array.isArray(draftQuestions)) {
-                        draftQuestions.forEach(q => {
-                            // إذا كانت الصورة هي صورة الصفحة الكاملة الكبيرة وليست رسمة مرفقة يدوياً
-                            if (q.image && !q.manual_diagram) {
-                                q.image = null;
-                            }
-                        });
-                    }
-                    await origPublish();
-                };
-            }
+    <script src="js/aapp.js" defer></script>
+    <script src="js/admin-cropper.js" defer></script>
+</body>
 
-            const origAttach = window.attachDiagramToQuestion;
-            if (typeof origAttach === 'function') {
-                window.attachDiagramToQuestion = function (qIdx, inputEl) {
-                    if (draftQuestions[qIdx]) draftQuestions[qIdx].manual_diagram = true;
-                    origAttach(qIdx, inputEl);
-                };
-            }
-        });
-    </script>
 </body>
 </html>
