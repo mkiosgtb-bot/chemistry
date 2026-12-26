@@ -412,5 +412,33 @@
 
     <!-- ملف الجافاسكريبت الرئيسي -->
       <script src="js/aapp.js"></script>
+
+    <script>
+        // تنظيف صور الصفحات التلقائية الثقيلة قبل نشر الامتحان لتوفير مساحة قاعدة البيانات
+        document.addEventListener('DOMContentLoaded', () => {
+            const origPublish = window.publishExamAdmin;
+            if (typeof origPublish === 'function') {
+                window.publishExamAdmin = async function () {
+                    if (Array.isArray(draftQuestions)) {
+                        draftQuestions.forEach(q => {
+                            // إذا كانت الصورة هي صورة الصفحة الكاملة الكبيرة وليست رسمة مرفقة يدوياً
+                            if (q.image && !q.manual_diagram) {
+                                q.image = null;
+                            }
+                        });
+                    }
+                    await origPublish();
+                };
+            }
+
+            const origAttach = window.attachDiagramToQuestion;
+            if (typeof origAttach === 'function') {
+                window.attachDiagramToQuestion = function (qIdx, inputEl) {
+                    if (draftQuestions[qIdx]) draftQuestions[qIdx].manual_diagram = true;
+                    origAttach(qIdx, inputEl);
+                };
+            }
+        });
+    </script>
 </body>
 </html>
