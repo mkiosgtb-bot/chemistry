@@ -446,4 +446,54 @@
 
     runBootAndExitRecovery();
     window.addEventListener('pageshow', runBootAndExitRecovery);
+
+    // اعتراض الضغط على أزرار الامتحان في الصفحة قبل وصولها للدالة القديمة
+    document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+
+        const onclickAttr = btn.getAttribute('onclick') || '';
+        const match = onclickAttr.match(/startExamSession\(\s*(\d+)\s*,\s*(true|false)\s*\)/);
+        if (!match) return;
+
+        const examId = Number(match[1]);
+        const canAccess = match[2] === 'true';
+
+        if (!canAccess || !currentStudent) return;
+
+        // فحص سريع: هل سلم الطالب هذا الامتحان مسبقاً (في الطابور أو في Supabase)؟
+        const pending = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || 'null');
+        if (pending && Number(pending.exam_id) === examId) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            await sendGradeAndWipeMobile(pending, null);
+            showPreviousExamReview(examId, pending.score, pending.total);
+            return;
+        }
+
+        // إيقاف التنفيذ القديم مؤقتاً لفحص قاعدة البيانات
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        const { data: prevGrade } = await db.from('grades')
+            .select('*')
+            .eq('student_id', currentStudent.id)
+            .eq('exam_id', examId)
+            .maybeSingle();
+
+        if (prevGrade && !prevGrade.allow_retake) {
+            showPreviousExamReview(examId, prevGrade.score, prevGrade.total);
+        } else {
+            // إذا لم يمتحن أو سمح له المستر بالإعادة -> ننفذ بدء الامتحان الطبيعي
+            origStartExam(examId, canAccess);
+            setTimeout(() => {
+                if (document.getElementById('examTakingModal').style.display === 'flex' && activeExam) {
+                    const endTime = Number(activeExam.duration) > 0 ? Date.now() + Number(activeExam.duration) * 60 * 1000 : null;
+                    saveLiveExamState(endTime);
+                }
+            }, 150);
+        }
+    }, true);
+
+    
 })();
