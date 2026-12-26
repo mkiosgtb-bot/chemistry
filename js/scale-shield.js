@@ -20,7 +20,6 @@
         catch { return str; }
     }
 
-    // 1. الفتح الفوري في الثانية الأولى عند الهدوء، والانتقال لتوزيع الضغط تلقائياً عند الزحام فقط
     window.fetchPlatformContent = async function () {
         const loader = document.getElementById('lessonsLoader');
         const cachedRaw = localStorage.getItem(CACHE_KEY);
@@ -61,7 +60,6 @@
             }
         }
 
-        // محاولة فورية في الثانية الأولى (بمهلة 2.5 ثانية) طالما السيرفر غير مزدحم
         if (loader) {
             loader.style.display = 'block';
             loader.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل الحصص...`;
@@ -78,7 +76,6 @@
             return;
         }
 
-        // إذا تأخر السيرفر (وجود ضغط حقيقي) -> تفعيل رسالة التجهيز وتوزيع الضغط حتى دقيقتين
         if (loader) {
             loader.style.display = 'block';
             loader.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري تجهيز قاعة المحاضرات... قد يستغرق الأمر من دقيقة إلى دقيقتين بسبب ضغط الدخول`;
@@ -125,7 +122,6 @@
         } catch { }
     }
 
-    // 2. فك تشفير الروابط لحظة التشغيل فقط
     const origOpenSmartVideo = window.openSmartVideo;
     window.openSmartVideo = function (lessonId, canAccess) {
         const lesson = allLessons.find(l => Number(l.id) === Number(lessonId));
@@ -143,14 +139,12 @@
     window.openPdfLink = function (url, canAccess) {
         origOpenPdfLink(decUrl(url), canAccess);
     };
-    // 3. حفظ إجابات الطالب ووقت انتهاء الامتحان الفعلي (endTime)
     function saveLiveExamState(customEndTime = null) {
         if (!activeExam || !currentStudent) return;
         sessionStorage.setItem(EXAM_TAB_SESSION, '1');
         const prev = JSON.parse(localStorage.getItem(EXAM_BACKUP_KEY) || '{}');
         let endTime = customEndTime || prev.endTime || null;
 
-        // تثبيت وقت الانتهاء بالساعة والدقيقة والثانية عند أول دخول للامتحان
         if (!endTime && Number(activeExam.duration) > 0) {
             endTime = Date.now() + Number(activeExam.duration) * 60 * 1000;
         }
@@ -172,10 +166,31 @@
 
     const origStartExam = window.startExamSession;
     window.startExamSession = async function (examId, canAccess) {
+        if (!canAccess) {
+            document.getElementById('paymentModal').style.display = 'flex';
+            return;
+        }
+        if (!currentStudent) {
+            alert("يرجى تسجيل الدخول بحسابك أولاً ليتم حفظ درجتك وإرسالها للمستر!");
+            openAuthModal();
+            return;
+        }
+
         const pending = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || 'null');
         if (pending && Number(pending.exam_id) === Number(examId)) {
             await sendGradeAndWipeMobile(pending, null);
-            alert(`تم رصد درجتك (${pending.score} من ${pending.total}) بنجاح.`);
+            showPreviousExamReview(examId, pending.score, pending.total);
+            return;
+        }
+
+        const { data: prevGrade } = await db.from('grades')
+            .select('*')
+            .eq('student_id', currentStudent.id)
+            .eq('exam_id', examId)
+            .maybeSingle();
+
+        if (prevGrade && !prevGrade.allow_retake) {
+            showPreviousExamReview(examId, prevGrade.score, prevGrade.total);
             return;
         }
 
@@ -188,7 +203,60 @@
         }, 150);
     };
 
-    // 4. تسليم الامتحان بتأخير عشوائي + مسح الدرجة من الموبايل فور الاستلام
+    async function showPreviousExamReview(examId, score, total) {
+        let examObj = allExams.find(e => Number(e.id) === Number(examId));
+        if (!examObj || !Array.isArray(examObj.questions) || examObj.questions.length === 0) {
+            const { data } = await db.from('exams').select('*').eq('id', examId).single();
+            examObj = data;
+        }
+
+        const optLetters = ['أ', 'ب', 'ج', 'د'];
+        let reviewHtml = '';
+
+        if (examObj && Array.isArray(examObj.questions)) {
+            examObj.questions.forEach((qObj, idx) => {
+                const optionsList = qObj.options || ['أ', 'ب', 'ج', 'د'];
+                const correctText = optionsList[qObj.correct] !== optLetters[qObj.correct]
+                    ? `(${optLetters[qObj.correct]}) ${optionsList[qObj.correct]}`
+                    : `(${optLetters[qObj.correct]})`;
+
+                reviewHtml += `
+                    <div style="padding: 12px; border-right: 3px solid var(--cyan); background: var(--bg-input); margin-bottom: 10px; border-radius: 8px;">
+                        <strong>سؤال ${idx + 1}: ${qObj.q || ''}</strong><br>
+                        <span style="color: var(--success); font-size: 0.9rem;">
+                            ✓ الإجابة الصحيحة: ${correctText}
+                        </span>
+                        ${qObj.explanation ? `
+                            <p style="color: var(--cyan); font-size: 0.88rem; margin-top: 6px;">
+                                <i class="fa-solid fa-robot"></i> <strong>شرح الذكاء الاصطناعي:</strong> ${qObj.explanation}
+                            </p>
+                        ` : ''}
+                    </div>
+                `;
+            });
+        }
+
+        document.getElementById('activeExamTitle').innerText = examObj ? examObj.title : 'مراجعة الامتحان';
+        document.getElementById('examTimerBadge').innerText = 'تم تسليم الامتحان مسبقاً';
+        document.getElementById('examTimerBadge').style.color = 'var(--success)';
+        document.getElementById('singleQuestionStage').style.display = 'none';
+        document.getElementById('questionNavBar').style.display = 'none';
+        document.querySelector('.exam-footer-controls').style.display = 'none';
+
+        const resStage = document.getElementById('examResultStage');
+        resStage.style.display = 'block';
+        resStage.innerHTML = `
+            <div style="text-align: center; padding: 15px;">
+                <h2 style="color: var(--gold);">نتيجتك المسجلة: ${score} من ${total}</h2>
+                <p style="color: var(--text-muted); margin-bottom: 15px;">إليك مراجعة الأسئلة والإجابات الصحيحة مع شرح الذكاء الاصطناعي:</p>
+            </div>
+            ${reviewHtml}
+            <button class="btn btn-gold btn-block" style="margin-top: 15px;" onclick="closeModal('examTakingModal')">إغلاق والعودة للمنصة</button>
+        `;
+
+        document.getElementById('examTakingModal').style.display = 'flex';
+    }
+
     window.finalizeExamSubmission = async function () {
         if (examTimer) clearInterval(examTimer);
         if (!activeExam || !currentStudent) return;
@@ -265,7 +333,6 @@
             const insRes = await db.from('grades').insert([payload]);
             if (insRes.error) return false;
 
-            // مسح الدرجة نهائياً من الموبايل فور تأكيد الاستلام في السيرفر
             localStorage.removeItem(PENDING_SYNC_KEY);
             localStorage.removeItem(EXAM_BACKUP_KEY);
 
@@ -286,7 +353,6 @@
         }
     }
 
-    // زر الخروج (×) يسلم الامتحان فوراً
     window.confirmExitExam = function () {
         if (document.getElementById('examResultStage').style.display === 'block') {
             closeModal('examTakingModal');
@@ -297,7 +363,6 @@
         }
     };
 
-    // 5. الفحص الفوري المباشر (تمييز Refresh واستكمال العداد التنازلي عن إغلاق التاب)
     function runBootAndExitRecovery() {
         const pendingRaw = localStorage.getItem(PENDING_SYNC_KEY);
         if (pendingRaw) {
@@ -317,7 +382,6 @@
             const isRefresh = sessionStorage.getItem(EXAM_TAB_SESSION) === '1';
 
             if (isRefresh) {
-                // حالة Refresh في نفس التاب: استرجاع الامتحان والإجابات والعداد التنازلي من نفس الثانية
                 setTimeout(() => {
                     activeExam = backup.exam;
                     studentAnswers = backup.answers || {};
@@ -355,7 +419,6 @@
                     document.getElementById('examTakingModal').style.display = 'flex';
                 }, 250);
             } else {
-                // حالة إغلاق التاب أو الخروج: تسليم فوري للدرجة على ما حله ومسحها من الموبايل
                 let score = 0;
                 (backup.exam.questions || []).forEach((qObj, idx) => {
                     if (backup.answers && backup.answers[idx] !== undefined && Number(backup.answers[idx]) === Number(qObj.correct)) {
