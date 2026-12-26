@@ -252,6 +252,11 @@
                         </p>
                         <div class="ai-upload-row">
                             <input type="file" id="examImageInput" accept="image/*" style="max-width: 340px;">
+                            <div class="form-group" style="margin-top: 10px;">
+    <label style="color: var(--cyan); font-size: 0.85rem;">نموذج الإجابة السريع (اختياري - اكتب الإجابات بالترتيب لضمان دقة 100%)</label>
+    <input type="text" id="aiAnswerKeyInput" placeholder="مثال: أ، ج، ب، د، أ (أو اتركه فارغاً ليحلها الذكاء الاصطناعي)">
+</div>
+
                             <button id="extractAiBtn" class="btn btn-cyan" onclick="extractQuestionsWithAI()">
                                 <i class="fa-solid fa-microchip"></i> تحليل الصورة بالـ AI
                             </button>
