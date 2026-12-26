@@ -190,51 +190,23 @@
 
    
 
-    // إجبار الذكاء الاصطناعي على قراءة السؤال والاختيارات الأربعة بهدوء خطوة بخطوة قبل الإجابة
-    const STEP_BY_STEP_PROMPT = `أنت خبير كيمياء للمرحلة الثانوية في مصر. اقرأ الصورة بهدوء واستخرج كل سؤال اختيار من متعدد، والتزم بملء الحقول التالية بالترتيب الصارم لكل سؤال:
-
-أرجع النتيجة بصيغة JSON Array فقط بدون أي نص خارجي أو علامات markdown:
-[
-  {
-    "q": "انسخ رأس السؤال كاملاً بدقة",
-    "options": ["نص الاختيار الأول (أ)", "نص الاختيار الثاني (ب)", "نص الاختيار الثالث (ج)", "نص الاختيار الرابع (د)"],
-    "step1_read_question": "أعد صياغة المطلوب من السؤال وحدد هل يوجد نفي مثل (ما عدا، غير، ليس) أو شروط تفاعل",
-    "step2_check_options": "افحص الاختيارات الأربعة واحداً تلو الآخر بهدوء: (أ) صح أم خطأ ولماذا؟ (ب) صح أم خطأ ولماذا؟ (ج) صح أم خطأ ولماذا؟ (د) صح أم خطأ ولماذا؟",
-    "correct": 0,
-    "has_diagram": false,
-    "explanation": "اكتب هنا الشرح النهائي المبسط للطالب موضحاً سبب الإجابة الصحيحة واستبعاد الباقي"
-  }
-]
-ملاحظة: الحقل correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع) ويجب أن يطابق تماماً النتيجة التي وصلت إليها في step2_check_options.`;
-
+    // ربط خانة نموذج الإجابة السريع فقط دون تغيير الموديل الأصلي أو تعقيد البرومبت
     const origFetch = window.fetch;
     window.fetch = async function (url, options) {
         if (typeof url === 'string' && url.includes('googleapis.com') && options && options.body) {
             try {
-                const bodyObj = JSON.parse(options.body);
                 const answerKey = (document.getElementById('aiAnswerKeyInput')?.value || '').trim();
-
-                let extraRule = '';
                 if (answerKey) {
-                    extraRule = `\nتنبيه إلزامي: نموذج الإجابة الصحيح بالترتيب هو: (${answerKey}). التزم به 100% واشرح سبب صحته.`;
+                    const bodyObj = JSON.parse(options.body);
+                    if (bodyObj.contents?.[0]?.parts?.[0]?.text) {
+                        bodyObj.contents[0].parts[0].text += `\n\nتنبيه هام جداً: الإجابات الصحيحة للأسئلة بالترتيب من أعلى لأسفل هي: (${answerKey}). التزم بهذه الحروف بالضبط في تحديد رقم الإجابة الصحيحة (correct) واشرح للطالب سبب صحة هذه الإجابة تحديداً.`;
+                        options.body = JSON.stringify(bodyObj);
+                    }
                 }
-
-                if (bodyObj.contents?.[0]?.parts?.[0]?.text) {
-                    bodyObj.contents[0].parts[0].text = STEP_BY_STEP_PROMPT + extraRule;
-                }
-
-                // تقليل العشوائية فقط بدون إرسال إعدادات غير مدعومة
-                bodyObj.generationConfig = {
-                    ...(bodyObj.generationConfig || {}),
-                    temperature: 0.1
-                };
-
-                options.body = JSON.stringify(bodyObj);
-                return origFetch.call(this, url, options);
             } catch { }
         }
         return origFetch.apply(this, arguments);
     };
 
-
+    
 })();
