@@ -208,5 +208,47 @@
         return origFetch.apply(this, arguments);
     };
 
+        // إنشاء خانة "نموذج الإجابة السريع" تلقائياً في صفحة الأدمن وربطها بالذكاء الاصطناعي
+    function injectAnswerKeyBox() {
+        const fileInput = document.getElementById('examImageInput');
+        if (!fileInput || document.getElementById('aiAnswerKeyInput')) return;
+
+        const box = document.createElement('div');
+        box.className = 'form-group';
+        box.style.marginTop = '10px';
+        box.innerHTML = `
+            <label style="color: var(--cyan); font-size: 0.85rem; display: block; margin-bottom: 5px;">
+                نموذج الإجابة السريع (اختياري - اكتب حروف الإجابات بالترتيب لضمان دقة 100%)
+            </label>
+            <input type="text" id="aiAnswerKeyInput" placeholder="مثال: أ، ج، ب، د، أ (أو اتركه فارغاً)" 
+                   style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text-main);">
+        `;
+        fileInput.parentNode.insertAdjacentElement('afterend', box);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', injectAnswerKeyBox);
+    } else {
+        injectAnswerKeyBox();
+    }
+
+    // ربط خانة نموذج الإجابة بطلب الذكاء الاصطناعي
+    const origFetch = window.fetch;
+    window.fetch = async function (url, options) {
+        if (typeof url === 'string' && url.includes('googleapis.com') && options && options.body) {
+            try {
+                const answerKey = (document.getElementById('aiAnswerKeyInput')?.value || '').trim();
+                if (answerKey) {
+                    const bodyObj = JSON.parse(options.body);
+                    if (bodyObj.contents?.[0]?.parts?.[0]?.text) {
+                        bodyObj.contents[0].parts[0].text += `\n\nتنبيه إلزامي: الإجابات الصحيحة للأسئلة بالترتيب من أعلى لأسفل هي: (${answerKey}). التزم بهذه الحروف بالضبط في تحديد رقم الإجابة الصحيحة (correct) واشرح للطالب سبب صحة هذه الإجابة تحديداً.`;
+                        options.body = JSON.stringify(bodyObj);
+                    }
+                }
+            } catch { }
+        }
+        return origFetch.apply(this, arguments);
+    };
+
     
 })();
