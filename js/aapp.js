@@ -995,12 +995,11 @@ async function extractQuestionsWithAI() {
     reader.onload = async function(e) {
         const base64Data = e.target.result.split(',')[1];
         const mimeType = file.type || 'image/jpeg';
+
         const promptText = `أنت خبير كيمياء للمرحلة الثانوية في مصر. استخرج جميع أسئلة الاختيار من متعدد الموجودة في هذه الصورة بدقة.
 أرجع النتيجة بصيغة JSON Array فقط بدون أي نص إضافي أو علامات markdown، بحيث يحتوي كل عنصر على:
-{"q": "نص السؤال كاملاً", "options": ["الاختيار الأول", "الاختيار الثاني", "الاختيار الثالث", "الاختيار الرابع"], "correct": 0, "svg_diagram": "", "explanation": "شرح علمي مبسط لسبب صحة هذه الإجابة في الكيمياء"}
-قواعد مهمة:
-1. correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع).
-2. إذا كان السؤال يحتوي على رسم بياني أو شكل توضيحي أو منحنى، قم برسمه بنفسك ككود <svg viewBox="0 0 320 200" style="max-width:100%; background:#ffffff; border-radius:8px; padding:8px; margin-top:10px;">...</svg> بألوان واضحة ومقروءة وضع الكود داخل svg_diagram، وإذا لم يكن هناك رسم اترك svg_diagram فارغاً "".`;
+{"q": "نص السؤال كاملاً", "options": ["الاختيار الأول", "الاختيار الثاني", "الاختيار الثالث", "الاختيار الرابع"], "correct": 0, "has_diagram": false, "explanation": "شرح علمي مبسط لسبب صحة هذه الإجابة في الكيمياء"}
+حيث correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع)، و has_diagram يكون true فقط إذا كان السؤال يعتمد على رسمة أو شكل بياني في الصورة.`;
 
                      try {
             const p1 = "https://";
@@ -1034,15 +1033,12 @@ async function extractQuestionsWithAI() {
 
             let rawText = result.candidates[0].content.parts[0].text;
             rawText = rawText.replace(/```json|```/g, '').trim();
-                       extracted.forEach(item => {
-                // دمج الرسمة الخفيفة (SVG) في نص السؤال إن وجدت، وعدم حفظ صورة الموبايل الثقيلة نهائياً
-                if (item.svg_diagram && item.svg_diagram.includes('<svg')) {
-                    item.q = `${item.q}<div style="margin-top:10px; text-align:center;">${item.svg_diagram}</div>`;
-                }
-                item.image = null;
+            const extracted = JSON.parse(rawText);
+
+            extracted.forEach(item => {
+                item.image = item.has_diagram ? e.target.result : null;
                 draftQuestions.push(item);
             });
-
 
             renderAIDraftPreview();
         } catch (err) {
