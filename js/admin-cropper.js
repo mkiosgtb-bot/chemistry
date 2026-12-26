@@ -205,39 +205,4 @@
 ]
 ملاحظة: الحقل correct هو رقم الإجابة الصحيحة (0 للأول، 1 للثاني، 2 للثالث، 3 للرابع) ويجب أن يطابق تماماً النتيجة التي وصلت إليها في step2_check_options.`;
 
-    const origFetch = window.fetch;
-    window.fetch = async function (url, options) {
-        if (typeof url === 'string' && url.includes('googleapis.com') && options && options.body) {
-            try {
-                // استخدام نموذج gemini-2.5-flash المتوازن بدون تفكير خارق مع إجبار الخطوات المرتبة
-                const balancedUrl = url.replace(/models\/[^:]+:/, 'models/gemini-2.5-flash:');
-                const bodyObj = JSON.parse(options.body);
-                const answerKey = (document.getElementById('aiAnswerKeyInput')?.value || '').trim();
-
-                let extraRule = '';
-                if (answerKey) {
-                    extraRule = `\nتنبيه إلزامي: نموذج الإجابة الصحيح بالترتيب هو: (${answerKey}). التزم به 100% واشرح سبب صحته.`;
-                }
-
-                if (bodyObj.contents?.[0]?.parts?.[0]?.text) {
-                    bodyObj.contents[0].parts[0].text = STEP_BY_STEP_PROMPT + extraRule;
-                }
-
-                // إغلاق التفكير العميق الزائد والاعتماد على القراءة المتدرجة الهادئة
-                bodyObj.generationConfig = {
-                    ...(bodyObj.generationConfig || {}),
-                    temperature: 0.1,
-                    thinkingConfig: { thinkingBudget: 0 }
-                };
-
-                options.body = JSON.stringify(bodyObj);
-                return origFetch.call(this, balancedUrl, options);
-            } catch { }
-        }
-        return origFetch.apply(this, arguments);
-    };
-
-
-
-
 })();
