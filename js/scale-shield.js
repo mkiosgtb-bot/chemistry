@@ -447,7 +447,33 @@
     runBootAndExitRecovery();
     window.addEventListener('pageshow', runBootAndExitRecovery);
 
-    // اعتراض الضغط على أزرار الامتحان في الصفحة قبل وصولها للدالة القديمة
+    // حفظ مراجعة الامتحان مؤقتاً في الموبايل لمنع الضغط على السيرفر عند عودة آلاف الطلاب لمشاهدة الشرح
+    const REVIEW_CACHE_KEY = 'amr_exam_reviews_cache';
+
+    function getCachedReview(examId) {
+        try {
+            const all = JSON.parse(localStorage.getItem(REVIEW_CACHE_KEY) || '{}');
+            return all[examId] || null;
+        } catch { return null; }
+    }
+
+    function setCachedReview(examId, score, total) {
+        try {
+            const all = JSON.parse(localStorage.getItem(REVIEW_CACHE_KEY) || '{}');
+            all[examId] = { score, total, savedAt: Date.now() };
+            localStorage.setItem(REVIEW_CACHE_KEY, JSON.stringify(all));
+        } catch { }
+    }
+
+    function clearCachedReview(examId) {
+        try {
+            const all = JSON.parse(localStorage.getItem(REVIEW_CACHE_KEY) || '{}');
+            delete all[examId];
+            localStorage.setItem(REVIEW_CACHE_KEY, JSON.stringify(all));
+        } catch { }
+    }
+
+    // اعتراض الضغط على أزرار الامتحان في الصفحة بدون إرسال طلب فوري للسيرفر
     document.addEventListener('click', async function (e) {
         const btn = e.target.closest('button');
         if (!btn) return;
@@ -458,40 +484,73 @@
 
         const examId = Number(match[1]);
         const canAccess = match[2] === 'true';
-
         if (!canAccess || !currentStudent) return;
 
-        // فحص سريع: هل سلم الطالب هذا الامتحان مسبقاً (في الطابور أو في Supabase)؟
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        // 1. إذا كانت الدرجة لا تزال في طابور الإرسال -> نعرض الشرح فوراً من الكاش في 0 ثانية
         const pending = JSON.parse(localStorage.getItem(PENDING_SYNC_KEY) || 'null');
         if (pending && Number(pending.exam_id) === examId) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            await sendGradeAndWipeMobile(pending, null);
             showPreviousExamReview(examId, pending.score, pending.total);
             return;
         }
 
-        // إيقاف التنفيذ القديم مؤقتاً لفحص قاعدة البيانات
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        // 2. إذا كانت مراجعة الامتحان محفوظة في الموبايل -> نعرضها فوراً في 0 ثانية بدون أي طلب للسيرفر!
+        const cachedRev = getCachedReview(examId);
+        if (cachedRev) {
+            showPreviousExamReview(examId, cachedRev.score, cachedRev.total);
 
-        const { data: prevGrade } = await db.from('grades')
-            .select('*')
-            .eq('student_id', currentStudent.id)
-            .eq('exam_id', examId)
-            .maybeSingle();
+            // فحص صامت في الخلفية بتأخير عشوائي (5 إلى 60 ثانية) للتأكد من عدم قيام المستر بعمل "إعادة امتحان"
+            setTimeout(async () => {
+                try {
+                    const { data: srvGrade } = await db.from('grades')
+                        .select('id, allow_retake')
+                        .eq('student_id', currentStudent.id)
+                        .eq('exam_id', examId)
+                        .maybeSingle();
 
-        if (prevGrade && !prevGrade.allow_retake) {
-            showPreviousExamReview(examId, prevGrade.score, prevGrade.total);
-        } else {
-            // إذا لم يمتحن أو سمح له المستر بالإعادة -> ننفذ بدء الامتحان الطبيعي
-            origStartExam(examId, canAccess);
-            setTimeout(() => {
-                if (document.getElementById('examTakingModal').style.display === 'flex' && activeExam) {
-                    const endTime = Number(activeExam.duration) > 0 ? Date.now() + Number(activeExam.duration) * 60 * 1000 : null;
-                    saveLiveExamState(endTime);
-                }
-            }, 150);
+                    // إذا مسح المستر الدرجة أو فعّل الإعادة -> نمسح الكاش المحلي فوراً
+                    if (!srvGrade || srvGrade.allow_retake) {
+                        clearCachedReview(examId);
+                    }
+                } catch { }
+            }, randDelay(5, 60));
+            return;
+        }
+
+        // 3. إذا لم تكن محفوظة في الموبايل (طالب يفتح من جهاز آخر مثلاً) -> تأخير عشوائي خفيف (1-15 ثانية) لتوزيع الضغط
+        btn.disabled = true;
+        const oldHtml = btn.innerHTML;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري التحقق...`;
+
+        await new Promise(r => setTimeout(r, randDelay(1, 15)));
+
+        try {
+            const { data: prevGrade } = await db.from('grades')
+                .select('*')
+                .eq('student_id', currentStudent.id)
+                .eq('exam_id', examId)
+                .maybeSingle();
+
+            btn.disabled = false;
+            btn.innerHTML = oldHtml;
+
+            if (prevGrade && !prevGrade.allow_retake) {
+                setCachedReview(examId, prevGrade.score, prevGrade.total);
+                showPreviousExamReview(examId, prevGrade.score, prevGrade.total);
+            } else {
+                origStartExam(examId, canAccess);
+                setTimeout(() => {
+                    if (document.getElementById('examTakingModal').style.display === 'flex' && activeExam) {
+                        const endTime = Number(activeExam.duration) > 0 ? Date.now() + Number(activeExam.duration) * 60 * 1000 : null;
+                        saveLiveExamState(endTime);
+                    }
+                }, 150);
+            }
+        } catch {
+            btn.disabled = false;
+            btn.innerHTML = oldHtml;
         }
     }, true);
 
