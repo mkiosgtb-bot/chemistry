@@ -433,7 +433,71 @@
 
     <script src="js/aapp.js" defer></script>
     <script src="js/admin-cropper.js" defer></script>
-</body>
 
+
+    <script>
+        (function () {
+            // تحويل أي حروف يكتبها المستر (أ، ب، ج، د أو a, b, c, d) إلى أرقام (0, 1, 2, 3)
+            function parseAnswerKeyToIndices(rawKey) {
+                if (!rawKey) return [];
+                const map = {
+                    'أ': 0, 'ا': 0, 'إ': 0, 'آ': 0, 'a': 0, 'A': 0, '1': 0,
+                    'ب': 1, 'b': 1, 'B': 1, '2': 1,
+                    'ج': 2, 'c': 2, 'C': 2, '3': 2,
+                    'د': 3, 'd': 3, 'D': 3, '4': 3
+                };
+                // تقسيم المدخلات بأي فاصل (مسافة، فاصلة عربية أو إنجليزية، شرطة)
+                const tokens = rawKey.split(/[\s،,\-\/]+/).filter(Boolean);
+                return tokens.map(t => map[t.trim()] !== undefined ? map[t.trim()] : null);
+            }
+
+            const _origFetch = window.fetch;
+            window.fetch = async function (url, options) {
+                if (typeof url === 'string' && url.includes('googleapis.com') && options && options.body) {
+                    const keyRaw = (document.getElementById('aiAnswerKeyInput')?.value || '').trim();
+                    const forcedIndices = parseAnswerKeyToIndices(keyRaw);
+
+                    try {
+                        if (keyRaw) {
+                            const body = JSON.parse(options.body);
+                            if (body.contents?.[0]?.parts?.[0]?.text) {
+                                body.contents[0].parts[0].text += `\n\nتنبيه إلزامي: نموذج الإجابة الصحيح بالترتيب هو: (${keyRaw}). اشرح للطالب سبب صحة هذه الإجابات تحديداً.`;
+                                options.body = JSON.stringify(body);
+                            }
+                        }
+                    } catch (e) {}
+
+                    // تنفيذ الطلب ثم فرض الإجابات برمجياً على رد الذكاء الاصطناعي قبل عرضه
+                    const response = await _origFetch.apply(this, arguments);
+
+                    if (forcedIndices.length > 0 && response.ok) {
+                        const cloned = response.clone();
+                        try {
+                            const data = await cloned.json();
+                            let text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                            const cleanJson = text.replace(/```json|```/g, '').trim();
+                            const questions = JSON.parse(cleanJson);
+
+                            if (Array.isArray(questions)) {
+                                questions.forEach((q, idx) => {
+                                    if (forcedIndices[idx] !== undefined && forcedIndices[idx] !== null) {
+                                        q.correct = forcedIndices[idx];
+                                    }
+                                });
+                                data.candidates[0].content.parts[0].text = JSON.stringify(questions);
+                                return new Response(JSON.stringify(data), {
+                                    status: response.status,
+                                    statusText: response.statusText,
+                                    headers: response.headers
+                                });
+                            }
+                        } catch (e) {}
+                    }
+                    return response;
+                }
+                return _origFetch.apply(this, arguments);
+            };
+        })();
+    </script>
 </body>
 </html>
