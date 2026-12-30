@@ -554,7 +554,8 @@
         }
     }, true);
 
-    // إظهار إشعار خفيف للطالب عند نزول محتوى جديد (حصة أو امتحان شامل)
+
+        // إظهار إشعار خفيف للطالب عند نزول محتوى جديد (حصة أو امتحان شامل)
     function showUpdateToast(msg) {
         const old = document.getElementById('smartUpdateToast');
         if (old) old.remove();
