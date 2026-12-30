@@ -190,23 +190,7 @@
 
    
 
-    // ربط خانة نموذج الإجابة السريع فقط دون تغيير الموديل الأصلي أو تعقيد البرومبت
-    const origFetch = window.fetch;
-    window.fetch = async function (url, options) {
-        if (typeof url === 'string' && url.includes('googleapis.com') && options && options.body) {
-            try {
-                const answerKey = (document.getElementById('aiAnswerKeyInput')?.value || '').trim();
-                if (answerKey) {
-                    const bodyObj = JSON.parse(options.body);
-                    if (bodyObj.contents?.[0]?.parts?.[0]?.text) {
-                        bodyObj.contents[0].parts[0].text += `\n\nتنبيه هام جداً: الإجابات الصحيحة للأسئلة بالترتيب من أعلى لأسفل هي: (${answerKey}). التزم بهذه الحروف بالضبط في تحديد رقم الإجابة الصحيحة (correct) واشرح للطالب سبب صحة هذه الإجابة تحديداً.`;
-                        options.body = JSON.stringify(bodyObj);
-                    }
-                }
-            } catch { }
-        }
-        return origFetch.apply(this, arguments);
-    };
+ 
 
         // إنشاء خانة "نموذج الإجابة السريع" تلقائياً في صفحة الأدمن وربطها بالذكاء الاصطناعي
     function injectAnswerKeyBox() {
