@@ -49,7 +49,6 @@
         reader.readAsDataURL(file);
         inputEl.value = '';
     };
-
     function openCropCanvas(img) {
         const canvas = document.getElementById('cropCanvas');
         const ctx = canvas.getContext('2d');
@@ -187,12 +186,7 @@
             await origPublish();
         };
     }
-
-   
-
- 
-
-        // إنشاء خانة "نموذج الإجابة السريع" تلقائياً في صفحة الأدمن وربطها بالذكاء الاصطناعي
+    // إنشاء خانة "نموذج الإجابة السريع" تلقائياً في صفحة الأدمن وربطها بالذكاء الاصطناعي
     function injectAnswerKeyBox() {
         const fileInput = document.getElementById('examImageInput');
         if (!fileInput || document.getElementById('aiAnswerKeyInput')) return;
@@ -216,23 +210,103 @@
         injectAnswerKeyBox();
     }
 
-    // ربط خانة نموذج الإجابة بطلب الذكاء الاصطناعي
+    // دالة القص التلقائي للرسمة فقط بدون نص السؤال أو الاختيارات
+    function autoCropDiagramOnly(pageDataUrl, box2d) {
+        return new Promise((resolve) => {
+            if (!Array.isArray(box2d) || box2d.length !== 4) {
+                resolve(null);
+                return;
+            }
+            const img = new Image();
+            img.onload = function () {
+                const [ymin, xmin, ymax, xmax] = box2d;
+                const pad = 8;
+                const rawX = (xmin / 1000) * img.width;
+                const rawY = (ymin / 1000) * img.height;
+                const rawW = ((xmax - xmin) / 1000) * img.width;
+                const rawH = ((ymax - ymin) / 1000) * img.height;
+
+                const sx = Math.max(0, rawX - pad);
+                const sy = Math.max(0, rawY - pad);
+                const sw = Math.min(img.width - sx, rawW + pad * 2);
+                const sh = Math.min(img.height - sy, rawH + pad * 2);
+
+                if (sw < 20 || sh < 20) {
+                    resolve(null);
+                    return;
+                }
+
+                const outCanvas = document.createElement('canvas');
+                const maxOutW = 700;
+                const outScale = sw > maxOutW ? maxOutW / sw : 1;
+                outCanvas.width = sw * outScale;
+                outCanvas.height = sh * outScale;
+
+                const outCtx = outCanvas.getContext('2d');
+                outCtx.fillStyle = '#ffffff';
+                outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+                outCtx.drawImage(img, sx, sy, sw, sh, 0, 0, outCanvas.width, outCanvas.height);
+
+                resolve(outCanvas.toDataURL('image/jpeg', 0.85));
+            };
+            img.onerror = () => resolve(null);
+            img.src = pageDataUrl;
+        });
+    }
+
+    // ربط خانة نموذج الإجابة والقص التلقائي للرسومات بطلب الذكاء الاصطناعي
     const origFetch = window.fetch;
     window.fetch = async function (url, options) {
         if (typeof url === 'string' && url.includes('googleapis.com') && options && options.body) {
             try {
-                const answerKey = (document.getElementById('aiAnswerKeyInput')?.value || '').trim();
-                if (answerKey) {
-                    const bodyObj = JSON.parse(options.body);
-                    if (bodyObj.contents?.[0]?.parts?.[0]?.text) {
-                        bodyObj.contents[0].parts[0].text += `\n\nتنبيه إلزامي: الإجابات الصحيحة للأسئلة بالترتيب من أعلى لأسفل هي: (${answerKey}). التزم بهذه الحروف بالضبط في تحديد رقم الإجابة الصحيحة (correct) واشرح للطالب سبب صحة هذه الإجابة تحديداً.`;
-                        options.body = JSON.stringify(bodyObj);
+                const bodyObj = JSON.parse(options.body);
+                const part0 = bodyObj.contents?.[0]?.parts?.[0];
+                const part1 = bodyObj.contents?.[0]?.parts?.[1];
+
+                if (part0?.text) {
+                    part0.text += `\n\nتنبيه حاسم بخصوص الرسومات: أضف حقل "box_2d" لكل سؤال في الـ JSON. إذا كان السؤال يحتوي على رسمة أو شكل بياني أو خلية أو معادلة مرسومة (has_diagram: true)، حدد في "box_2d" إحداثيات [ymin, xmin, ymax, xmax] بأرقام من 0 إلى 1000 للرسمة فقط وبشكل محكم جداً (ممنوع تماماً إدخال نص السؤال أو رقم السؤال أو الاختيارات أ، ب، ج، د داخل الحدود). وإذا لم توجد رسمة اجعل "box_2d": null.`;
+
+                    const answerKey = (document.getElementById('aiAnswerKeyInput')?.value || '').trim();
+                    if (answerKey) {
+                        part0.text += `\n\nتنبيه إلزامي: الإجابات الصحيحة للأسئلة بالترتيب من أعلى لأسفل هي: (${answerKey}). التزم بهذه الحروف بالضبط في تحديد رقم الإجابة الصحيحة (correct) واشرح للطالب سبب صحة هذه الإجابة تحديداً.`;
+                    }
+                    options.body = JSON.stringify(bodyObj);
+                }
+
+                const response = await origFetch.apply(this, arguments);
+                const cloned = response.clone();
+                const resJson = await cloned.json();
+
+                if (response.ok && resJson.candidates?.[0]?.content?.parts?.[0]?.text && part1?.inline_data) {
+                    const pageDataUrl = `data:${part1.inline_data.mime_type};base64,${part1.inline_data.data}`;
+                    let rawText = resJson.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+                    const parsed = JSON.parse(rawText);
+
+                    if (Array.isArray(parsed)) {
+                        setTimeout(async () => {
+                            const startIdx = draftQuestions.length - parsed.length;
+                            for (let i = 0; i < parsed.length; i++) {
+                                const qTarget = draftQuestions[startIdx + i];
+                                if (qTarget && parsed[i].has_diagram && Array.isArray(parsed[i].box_2d)) {
+                                    const cropped = await autoCropDiagramOnly(pageDataUrl, parsed[i].box_2d);
+                                    if (cropped) {
+                                        qTarget.image = cropped;
+                                        qTarget.manual_diagram = true;
+                                    } else {
+                                        qTarget.image = null;
+                                    }
+                                }
+                            }
+                            if (typeof renderAIDraftPreview === 'function') {
+                                renderAIDraftPreview();
+                            }
+                        }, 150);
                     }
                 }
+                return response;
             } catch { }
         }
         return origFetch.apply(this, arguments);
     };
 
-    
 })();
