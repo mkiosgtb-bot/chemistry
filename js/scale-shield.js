@@ -585,5 +585,159 @@
         firstRenderDone = true;
     };
 
+
+        // ================= لوحة الشرف ونظام النقاط التلقائي (كل سؤال = نقطتين) =================
+    const LEADERBOARD_CACHE_KEY = 'amr_leaderboard_cache_v1';
+
+    function initLeaderboardFeature() {
+        const navLinks = document.getElementById('navLinks');
+        if (navLinks && !document.getElementById('navLeaderboardBtn')) {
+            const compLink = Array.from(navLinks.querySelectorAll('a, button')).find(a => a.textContent.includes('الامتحانات الشاملة'));
+            const link = document.createElement('a');
+            link.id = 'navLeaderboardBtn';
+            link.href = 'javascript:void(0)';
+            if (compLink && compLink.className) link.className = compLink.className;
+            link.style.cssText = 'display:inline-flex; align-items:center; gap:7px; padding:7px 15px; border-radius:50px; background:linear-gradient(135deg, rgba(234,179,8,0.18), rgba(234,179,8,0.05)); border:1px solid var(--gold); color:var(--gold); font-weight:700; font-size:0.9rem; text-decoration:none; transition:0.25s; box-shadow:0 2px 10px rgba(234,179,8,0.12);';
+            link.onmouseover = () => { link.style.background = 'var(--gold)'; link.style.color = '#0f172a'; };
+            link.onmouseout = () => { link.style.background = 'linear-gradient(135deg, rgba(234,179,8,0.18), rgba(234,179,8,0.05))'; link.style.color = 'var(--gold)'; };
+            link.innerHTML = `<i class="fa-solid fa-trophy"></i> <span>لوحة الشرف</span>`;
+            link.onclick = () => {
+                if (typeof toggleMobileMenu === 'function') toggleMobileMenu(false);
+                openLeaderboardModal();
+            };
+            if (compLink) compLink.insertAdjacentElement('afterend', link);
+            else navLinks.prepend(link);
+        }
+
+        if (!document.getElementById('leaderboardModal')) {
+            const modalHtml = `
+                <div id="leaderboardModal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:99999; align-items:center; justify-content:center; padding:15px;">
+                    <div class="modal-box" style="background:var(--bg-card); border:1px solid var(--gold); border-radius:16px; max-width:550px; width:100%; max-height:85vh; overflow-y:auto; padding:20px; position:relative;">
+                        <button onclick="closeModal('leaderboardModal')" style="position:absolute; top:15px; left:15px; background:none; border:none; color:var(--text-muted); font-size:1.5rem; cursor:pointer;">&times;</button>
+                        <h2 style="color:var(--gold); text-align:center; margin-bottom:6px;"><i class="fa-solid fa-trophy"></i> لوحة الشرف وأوائل المنصة</h2>
+                        <p style="color:var(--text-muted); text-align:center; font-size:0.85rem; margin-bottom:15px;">كل إجابة صحيحة في الامتحانات تمنحك نقطتين (2 نقطة) وتظل محفوظة في رصيدك</p>
+                        
+                        <select id="lbTrackFilter" onchange="renderLeaderboardList()" style="width:100%; padding:10px; border-radius:10px; background:var(--bg-input); color:var(--text-main); border:1px solid var(--border); margin-bottom:15px;">
+                            <option value="ALL">جميع الصفوف والمسارات</option>
+                            <option value="1-sec">الصف الأول الثانوي (عام)</option>
+                            <option value="2-gen">تانية ثانوي - ثانوية عامة</option>
+                            <option value="2-bac">تانية ثانوي - بكالوريا مصرية</option>
+                            <option value="3-gen">تالتة ثانوي - ثانوية عامة</option>
+                            <option value="3-bac">تالتة ثانوي - بكالوريا مصرية</option>
+                        </select>
+
+                        <div id="leaderboardListContainer"></div>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+        }
+    }
+
+    window.openLeaderboardModal = async function () {
+        const modal = document.getElementById('leaderboardModal');
+        const container = document.getElementById('leaderboardListContainer');
+        if (!modal || !container) return;
+
+        if (currentStudent && currentStudent.track) {
+            const sel = document.getElementById('lbTrackFilter');
+            if (sel) sel.value = currentStudent.track;
+        }
+
+        modal.style.display = 'flex';
+        container.innerHTML = `<p style="text-align:center; color:var(--gold); padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري حساب النقاط وترتيب الأوائل...</p>`;
+
+        try {
+            const cachedRaw = localStorage.getItem(LEADERBOARD_CACHE_KEY);
+            if (cachedRaw) {
+                const cached = JSON.parse(cachedRaw);
+                if (Date.now() - cached.time < 60 * 60 * 1000 && Array.isArray(cached.data)) {
+                    window._lbRankedData = cached.data;
+                    renderLeaderboardList();
+                    return;
+                }
+            }
+        } catch { }
+
+        try {
+            const [gradesRes, studentsRes] = await Promise.all([
+                db.from('grades').select('student_id, student_name, score'),
+                db.from('students').select('id, name, track')
+            ]);
+
+            const studentsMap = {};
+            (studentsRes.data || []).forEach(s => {
+                studentsMap[s.id] = { name: s.name, track: s.track };
+            });
+
+            const pointsMap = {};
+            (gradesRes.data || []).forEach(g => {
+                const sid = g.student_id;
+                if (!pointsMap[sid]) {
+                    pointsMap[sid] = {
+                        id: sid,
+                        name: studentsMap[sid]?.name || g.student_name || 'طالب',
+                        track: studentsMap[sid]?.track || 'ALL',
+                        points: 0
+                    };
+                }
+                pointsMap[sid].points += (Number(g.score) || 0) * 2;
+            });
+
+            const ranked = Object.values(pointsMap).sort((a, b) => b.points - a.points);
+            window._lbRankedData = ranked;
+
+            try {
+                localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify({
+                    time: Date.now(),
+                    data: ranked
+                }));
+            } catch { }
+
+            renderLeaderboardList();
+        } catch {
+            container.innerHTML = `<p style="text-align:center; color:var(--danger); padding:15px;">تعذر تحميل لوحة الشرف حالياً، حاول مرة أخرى.</p>`;
+        }
+    };
+
+    window.renderLeaderboardList = function () {
+        const container = document.getElementById('leaderboardListContainer');
+        const filter = document.getElementById('lbTrackFilter')?.value || 'ALL';
+        const allData = window._lbRankedData || [];
+
+        const filtered = filter === 'ALL' ? allData : allData.filter(item => item.track === filter);
+        const topList = filtered.slice(0, 20);
+
+        if (topList.length === 0) {
+            container.innerHTML = `<p style="text-align:center; color:var(--text-muted); padding:20px;">لا توجد نقاط مسجلة في هذا المسار حتى الآن. كن أول المتصدرين!</p>`;
+            return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        container.innerHTML = topList.map((st, idx) => {
+            const isMe = currentStudent && Number(currentStudent.id) === Number(st.id);
+            const rankBadge = idx < 3 ? `<span style="font-size:1.3rem;">${medals[idx]}</span>` : `<strong style="color:var(--cyan); width:26px; display:inline-block; text-align:center;">#${idx + 1}</strong>`;
+            return `
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; margin-bottom:8px; border-radius:10px; background:${isMe ? 'rgba(234,179,8,0.15)' : 'var(--bg-input)'}; border:1px solid ${isMe ? 'var(--gold)' : 'transparent'};">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        ${rankBadge}
+                        <div>
+                            <strong style="color:var(--text-main); display:block;">${st.name} ${isMe ? '<span class="badge badge-gold" style="font-size:0.7rem;">أنت</span>' : ''}</strong>
+                            <span style="font-size:0.75rem; color:var(--text-muted);">${trackLabels[st.track] || ''}</span>
+                        </div>
+                    </div>
+                    <span class="badge badge-success" style="font-size:0.9rem; padding:6px 12px;">${st.points} نقطة</span>
+                </div>
+            `;
+        }).join('');
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initLeaderboardFeature);
+    } else {
+        initLeaderboardFeature();
+    }
+
     
 })();
+
