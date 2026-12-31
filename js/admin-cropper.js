@@ -309,4 +309,51 @@
         return origFetch.apply(this, arguments);
     };
 
+    // ================= زر حذف الطالب من لوحة الشرف (تصفير النقاط) في لوحة التحكم =================
+    const origRenderAdminStudents = window.renderAdminStudents;
+    if (typeof origRenderAdminStudents === 'function') {
+        window.renderAdminStudents = function () {
+            origRenderAdminStudents();
+            const tbody = document.getElementById('adminStudentsTable');
+            if (!tbody) return;
+
+            tbody.querySelectorAll('tr').forEach(row => {
+                const delBtn = row.querySelector('button[onclick*="deleteStudentAdmin"]');
+                if (!delBtn || row.querySelector('.reset-lb-btn')) return;
+
+                const match = delBtn.getAttribute('onclick').match(/deleteStudentAdmin\((\d+)\)/);
+                if (!match) return;
+                const studentId = Number(match[1]);
+
+                const resetBtn = document.createElement('button');
+                resetBtn.type = 'button';
+                resetBtn.className = 'btn btn-outline btn-sm reset-lb-btn';
+                resetBtn.style.cssText = 'border-color: var(--gold); color: var(--gold); margin-left: 6px;';
+                resetBtn.innerHTML = `<i class="fa-solid fa-trophy"></i> حذف من الشرف`;
+                resetBtn.title = 'تصفير نقاط الطالب وحذفه من لوحة الشرف مع بقاء حسابه';
+                resetBtn.onclick = () => resetStudentLeaderboardPoints(studentId);
+
+                delBtn.parentNode.style.display = 'flex';
+                delBtn.parentNode.style.gap = '6px';
+                delBtn.parentNode.style.flexWrap = 'wrap';
+                delBtn.insertAdjacentElement('beforebegin', resetBtn);
+            });
+        };
+    }
+
+    window.resetStudentLeaderboardPoints = async function (studentId) {
+        if (!confirm("هل تريد تصفير نقاط هذا الطالب وحذفه من لوحة الشرف؟ (سيظل حسابه واشتراكه مفعلين)")) return;
+
+        const { error } = await db.from('grades').delete().eq('student_id', studentId);
+        if (error) {
+            alert("حدث خطأ أثناء تصفير النقاط: " + error.message);
+            return;
+        }
+
+        localStorage.removeItem('amr_leaderboard_cache_v1');
+        if (typeof fetchAdminGrades === 'function') await fetchAdminGrades();
+        alert("✅ تم تصفير نقاط الطالب وحذفه من لوحة الشرف بنجاح!");
+    };
+
+
 })();
