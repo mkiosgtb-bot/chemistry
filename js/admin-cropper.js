@@ -297,13 +297,16 @@
                             )
                         );
 
-                        setTimeout(() => {
+                                                setTimeout(() => {
                             const startIdx = draftQuestions.length - parsed.length;
                             for (let i = 0; i < parsed.length; i++) {
                                 const qTarget = draftQuestions[startIdx + i];
                                 if (qTarget) {
                                     if (croppedList[i]) {
                                         qTarget.image = croppedList[i];
+                                        qTarget.manual_diagram = true;
+                                    } else if (parsed[i].has_diagram) {
+                                        // لو اكتشف مخطط وفشل القص التلقائي، يبقي الصورة ولا يمسحها
                                         qTarget.manual_diagram = true;
                                     } else {
                                         qTarget.image = null;
@@ -314,6 +317,7 @@
                                 renderAIDraftPreview();
                             }
                         }, 250);
+
                     }
                 }
                 return response;
