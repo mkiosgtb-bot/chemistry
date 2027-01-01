@@ -283,14 +283,21 @@
                     const parsed = JSON.parse(rawText);
 
                     if (Array.isArray(parsed)) {
-                        setTimeout(async () => {
+                        const croppedImages = await Promise.all(
+                            parsed.map(item =>
+                                (item.has_diagram && Array.isArray(item.box_2d))
+                                    ? autoCropDiagramOnly(pageDataUrl, item.box_2d)
+                                    : Promise.resolve(null)
+                            )
+                        );
+
+                        setTimeout(() => {
                             const startIdx = draftQuestions.length - parsed.length;
                             for (let i = 0; i < parsed.length; i++) {
                                 const qTarget = draftQuestions[startIdx + i];
-                                if (qTarget && parsed[i].has_diagram && Array.isArray(parsed[i].box_2d)) {
-                                    const cropped = await autoCropDiagramOnly(pageDataUrl, parsed[i].box_2d);
-                                    if (cropped) {
-                                        qTarget.image = cropped;
+                                if (qTarget) {
+                                    if (croppedImages[i]) {
+                                        qTarget.image = croppedImages[i];
                                         qTarget.manual_diagram = true;
                                     } else {
                                         qTarget.image = null;
@@ -300,8 +307,9 @@
                             if (typeof renderAIDraftPreview === 'function') {
                                 renderAIDraftPreview();
                             }
-                        }, 150);
+                        }, 200);
                     }
+
                 }
                 return response;
             } catch { }
