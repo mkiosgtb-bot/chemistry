@@ -368,5 +368,52 @@
     };
 
 
+        // ================= رسم الأشكال والمعادلات كخطوط SVG خفيفة وواضحة =================
+    const origFetchSvg = window.fetch;
+    window.fetch = async function (url, options) {
+        if (typeof url === 'string' && url.includes('googleapis.com') && options && options.body) {
+            try {
+                const bodyObj = JSON.parse(options.body);
+                const part0 = bodyObj.contents?.[0]?.parts?.[0];
+                if (part0?.text) {
+                    part0.text += `\n\nتنبيه هام للرسومات والمعادلات: إذا كان السؤال يحتوي على رسمة (خلية جلفانية، منحنى بياني، جهاز تحضير، أو معادلة كيميائية معقدة)، لا تقص صورة؛ بل أرجع في حقل "svg_code" كود SVG نظيف وواضح بخلفية بيضاء وخطوط سوداء وزرقاء واضحة (عرض 320 وارتفاع 200) يوضح الرسمة أو المنحنى بدقة مع كتابة البيانات عليه بوضوح. وإذا لم توجد رسمة اجعل "svg_code": null.`;
+                    options.body = JSON.stringify(bodyObj);
+                }
+
+                const response = await origFetchSvg.apply(this, arguments);
+                const cloned = response.clone();
+                const resJson = await cloned.json();
+
+                if (response.ok && resJson.candidates?.[0]?.content?.parts?.[0]?.text) {
+                    let rawText = resJson.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+                    const parsed = JSON.parse(rawText);
+
+                    if (Array.isArray(parsed)) {
+                        setTimeout(() => {
+                            const startIdx = draftQuestions.length - parsed.length;
+                            for (let i = 0; i < parsed.length; i++) {
+                                const qTarget = draftQuestions[startIdx + i];
+                                if (qTarget && parsed[i].svg_code && parsed[i].svg_code.includes('<svg')) {
+                                    // تحويل كود الـ SVG إلى صورة خفيفة جداً (أقل من 2 كيلوبايت) لتعمل في نفس مكان الصورة
+                                    const svgBlob = new Blob([parsed[i].svg_code], { type: 'image/svg+xml;charset=utf-8' });
+                                    const reader = new FileReader();
+                                    reader.onload = function (ev) {
+                                        qTarget.image = ev.target.result;
+                                        qTarget.manual_diagram = true;
+                                        if (typeof renderAIDraftPreview === 'function') renderAIDraftPreview();
+                                    };
+                                    reader.readAsDataURL(svgBlob);
+                                }
+                            }
+                        }, 250);
+                    }
+                }
+                return response;
+            } catch { }
+        }
+        return origFetchSvg.apply(this, arguments);
+    };
+
 
 })();
+
