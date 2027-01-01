@@ -1580,3 +1580,156 @@ if (document.getElementById('lessonsGrid')) {
         injectManualQuestionBox();
     }
 })();
+
+// ================= إظهار زر ونافذة لوحة الشرف بشكل مضمون 100% =================
+(function () {
+    const PT_OFFSET = 1000000;
+
+    function buildLeaderboardSystem() {
+        // 1. رسم الزر في شريط التنقل
+        const navLinks = document.getElementById('navLinks');
+        if (navLinks && !document.getElementById('navLeaderboardBtn')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'navLeaderboardBtn';
+            btn.className = 'nav-btn btn-auth-nav';
+            btn.innerHTML = `<i class="fa-solid fa-trophy"></i> لوحة الشرف`;
+            btn.onclick = function () {
+                if (typeof toggleMobileMenu === 'function') toggleMobileMenu(false);
+                openLeaderboardModal();
+            };
+            navLinks.prepend(btn);
+        }
+
+        // 2. رسم نافذة لوحة الشرف إذا لم تكن موجودة
+        if (!document.getElementById('leaderboardModal')) {
+            const html = `
+                <div id="leaderboardModal" class="modal" style="display:none; z-index:99999;">
+                    <div class="modal-content" style="max-width:550px;">
+                        <button class="close-modal" onclick="closeModal('leaderboardModal')">&times;</button>
+                        <h2 style="color:var(--gold); text-align:center; margin-bottom:6px;">
+                            <i class="fa-solid fa-trophy"></i> لوحة الشرف وأوائل المنصة
+                        </h2>
+                        <p style="color:var(--text-muted); text-align:center; font-size:0.85rem; margin-bottom:15px;">
+                            كل إجابة صحيحة تمنحك نقطتين (2 نقطة) وتظل محفوظة في رصيدك للأبد
+                        </p>
+                        <select id="lbTrackFilter" onchange="renderLeaderboardList()" style="margin-bottom:15px;">
+                            <option value="ALL">جميع الصفوف والمسارات</option>
+                            <option value="1-sec">الصف الأول الثانوي (عام)</option>
+                            <option value="2-gen">تانية ثانوي - ثانوية عامة</option>
+                            <option value="2-bac">تانية ثانوي - بكالوريا مصرية</option>
+                            <option value="3-gen">تالتة ثانوي - ثانوية عامة</option>
+                            <option value="3-bac">تالتة ثانوي - بكالوريا مصرية</option>
+                        </select>
+                        <div id="leaderboardListContainer"></div>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', html);
+        }
+    }
+
+    window.openLeaderboardModal = async function () {
+        buildLeaderboardSystem();
+        const modal = document.getElementById('leaderboardModal');
+        const container = document.getElementById('leaderboardListContainer');
+        if (!modal || !container) return;
+
+        const sel = document.getElementById('lbTrackFilter');
+        if (sel) sel.value = 'ALL';
+
+        modal.style.display = 'flex';
+        container.innerHTML = `<p style="text-align:center; color:var(--gold); padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل ترتيب الأوائل...</p>`;
+
+        try {
+            const [stRes, grRes] = await Promise.all([
+                db.from('students').select('id, name, track, unlocked_packages'),
+                db.from('grades').select('student_id, student_name, score')
+            ]);
+
+            const gradesSum = {};
+            const gradeNames = {};
+            (grRes.data || []).forEach(g => {
+                gradesSum[g.student_id] = (gradesSum[g.student_id] || 0) + (Number(g.score) || 0) * 2;
+                if (g.student_name) gradeNames[g.student_id] = g.student_name;
+            });
+
+            const ranked = [];
+            const seenIds = new Set();
+
+            (stRes.data || []).forEach(s => {
+                seenIds.add(s.id);
+                const arr = Array.isArray(s.unlocked_packages) ? s.unlocked_packages : [];
+                const ptTag = arr.find(v => Number(v) >= PT_OFFSET);
+                const savedPts = ptTag ? Number(ptTag) - PT_OFFSET : 0;
+                const finalPts = Math.max(savedPts, gradesSum[s.id] || 0);
+
+                if (finalPts > 0) {
+                    ranked.push({
+                        id: s.id,
+                        name: s.name || gradeNames[s.id] || 'طالب',
+                        track: s.track || 'ALL',
+                        points: finalPts
+                    });
+                }
+            });
+
+            Object.keys(gradesSum).forEach(sid => {
+                if (!seenIds.has(Number(sid)) && gradesSum[sid] > 0) {
+                    ranked.push({
+                        id: Number(sid),
+                        name: gradeNames[sid] || 'طالب',
+                        track: 'ALL',
+                        points: gradesSum[sid]
+                    });
+                }
+            });
+
+            ranked.sort((a, b) => b.points - a.points);
+            window._lbRankedData = ranked;
+            renderLeaderboardList();
+        } catch {
+            container.innerHTML = `<p style="text-align:center; color:var(--danger); padding:15px;">تعذر تحميل لوحة الشرف حالياً.</p>`;
+        }
+    };
+
+    window.renderLeaderboardList = function () {
+        const container = document.getElementById('leaderboardListContainer');
+        if (!container) return;
+        const filter = document.getElementById('lbTrackFilter')?.value || 'ALL';
+        const allData = window._lbRankedData || [];
+
+        const filtered = filter === 'ALL' ? allData : allData.filter(item => item.track === filter);
+        const topList = filtered.slice(0, 20);
+
+        if (topList.length === 0) {
+            container.innerHTML = `<p style="text-align:center; color:var(--text-muted); padding:20px;">لا توجد نقاط مسجلة في هذا المسار حتى الآن.</p>`;
+            return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        container.innerHTML = topList.map((st, idx) => {
+            const isMe = currentStudent && Number(currentStudent.id) === Number(st.id);
+            const rankBadge = idx < 3 ? `<span style="font-size:1.3rem;">${medals[idx]}</span>` : `<strong style="color:var(--cyan); width:26px; display:inline-block; text-align:center;">#${idx + 1}</strong>`;
+            return `
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; margin-bottom:8px; border-radius:10px; background:${isMe ? 'rgba(245,158,11,0.15)' : 'var(--bg-input)'}; border:1px solid ${isMe ? 'var(--gold)' : 'transparent'};">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        ${rankBadge}
+                        <div>
+                            <strong style="color:var(--text-main); display:block;">${st.name} ${isMe ? '<span class="badge badge-gold" style="font-size:0.7rem;">أنت</span>' : ''}</strong>
+                            <span style="font-size:0.75rem; color:var(--text-muted);">${trackLabels[st.track] || ''}</span>
+                        </div>
+                    </div>
+                    <span class="badge badge-success" style="font-size:0.9rem; padding:6px 12px;">${st.points} نقطة</span>
+                </div>
+            `;
+        }).join('');
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', buildLeaderboardSystem);
+    } else {
+        buildLeaderboardSystem();
+    }
+    setTimeout(buildLeaderboardSystem, 600);
+})();
