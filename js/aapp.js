@@ -1550,3 +1550,104 @@ window.resetStudentLeaderboardPoints = async function (studentId) {
     localStorage.removeItem(LB_CACHE);
     alert("✅ تم تصفير نقاط الطالب وحذفه من لوحة الشرف بنجاح!");
 };
+
+// ================= إضافة الأسئلة يدوياً بجانب الذكاء الاصطناعي =================
+(function () {
+    function injectManualQuestionBox() {
+        const aiBox = document.querySelector('.ai-scanner-box');
+        if (!aiBox || document.getElementById('manualQuestionCreatorBox')) return;
+
+        const manualBox = document.createElement('div');
+        manualBox.id = 'manualQuestionCreatorBox';
+        manualBox.style.cssText = 'background: var(--bg-input); border: 1px solid var(--gold); border-radius: 12px; padding: 18px; margin-top: 15px;';
+        manualBox.innerHTML = `
+            <h4 style="color: var(--gold-light); margin-bottom: 12px;">
+                <i class="fa-solid fa-pen-to-square"></i> أو أضف سؤالاً يدوياً (سؤال + اختيارات + الإجابة الصح)
+            </h4>
+            <div class="form-group">
+                <label>نص السؤال</label>
+                <textarea id="manQText" rows="2" placeholder="اكتب نص السؤال هنا..."></textarea>
+            </div>
+            <div class="form-grid" style="margin-bottom: 10px;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>الاختيار (أ)</label>
+                    <input type="text" id="manOpt0" placeholder="الاختيار الأول">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>الاختيار (ب)</label>
+                    <input type="text" id="manOpt1" placeholder="الاختيار الثاني">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>الاختيار (ج)</label>
+                    <input type="text" id="manOpt2" placeholder="الاختيار الثالث">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>الاختيار (د)</label>
+                    <input type="text" id="manOpt3" placeholder="الاختيار الرابع">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label style="color: var(--success);">الإجابة الصحيحة</label>
+                    <select id="manCorrectIdx">
+                        <option value="0">الاختيار (أ)</option>
+                        <option value="1">الاختيار (ب)</option>
+                        <option value="2">الاختيار (ج)</option>
+                        <option value="3">الاختيار (د)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>شرح الإجابة للطالب (اختياري)</label>
+                    <input type="text" id="manExplanation" placeholder="سبب صحة الإجابة (يظهر للطالب لو أخطأ)">
+                </div>
+            </div>
+            <button type="button" class="btn btn-cyan btn-block" onclick="addManualQuestionToDraft()">
+                <i class="fa-solid fa-plus"></i> إضافة السؤال لقائمة الامتحان
+            </button>
+        `;
+
+        aiBox.insertAdjacentElement('afterend', manualBox);
+    }
+
+    window.addManualQuestionToDraft = function () {
+        const q = document.getElementById('manQText').value.trim();
+        const opt0 = document.getElementById('manOpt0').value.trim();
+        const opt1 = document.getElementById('manOpt1').value.trim();
+        const opt2 = document.getElementById('manOpt2').value.trim();
+        const opt3 = document.getElementById('manOpt3').value.trim();
+        const correct = Number(document.getElementById('manCorrectIdx').value);
+        const explanation = document.getElementById('manExplanation').value.trim();
+
+        if (!q) return alert("يرجى كتابة نص السؤال أولاً!");
+        if (!opt0 || !opt1 || !opt2 || !opt3) return alert("يرجى كتابة الاختيارات الأربعة كاملة (أ، ب، ج، د)!");
+
+        draftQuestions.push({
+            q: q,
+            options: [opt0, opt1, opt2, opt3],
+            correct: correct,
+            explanation: explanation,
+            image: null,
+            manual_diagram: true
+        });
+
+        // تفريغ الخانات لإضافة السؤال التالي بسهولة
+        document.getElementById('manQText').value = '';
+        document.getElementById('manOpt0').value = '';
+        document.getElementById('manOpt1').value = '';
+        document.getElementById('manOpt2').value = '';
+        document.getElementById('manOpt3').value = '';
+        document.getElementById('manExplanation').value = '';
+        document.getElementById('manCorrectIdx').value = '0';
+
+        if (typeof renderAIDraftPreview === 'function') {
+            renderAIDraftPreview();
+        }
+        alert(`✅ تم إضافة السؤال رقم (${draftQuestions.length}) بنجاح! يمكنك إضافة سؤال آخر أو الضغط على (حفظ ونشر الامتحان).`);
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', injectManualQuestionBox);
+    } else {
+        injectManualQuestionBox();
+    }
+})();
