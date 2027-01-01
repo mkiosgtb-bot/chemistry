@@ -53,7 +53,8 @@
                             await syncAndEncryptContentToCache();
                         }
                     } catch { }
-                }, randDelay(5, 60));
+                              }, randDelay(2, 15));
+
                 return;
             } catch {
                 localStorage.removeItem(CACHE_KEY);
