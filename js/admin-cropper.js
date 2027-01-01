@@ -341,7 +341,7 @@
         };
     }
 
-    window.resetStudentLeaderboardPoints = async function (studentId) {
+     window.resetStudentLeaderboardPoints = async function (studentId) {
         if (!confirm("هل تريد تصفير نقاط هذا الطالب وحذفه من لوحة الشرف؟ (سيظل حسابه واشتراكه مفعلين)")) return;
 
         const { error } = await db.from('grades').delete().eq('student_id', studentId);
@@ -354,6 +354,7 @@
         if (typeof fetchAdminGrades === 'function') await fetchAdminGrades();
         alert("✅ تم تصفير نقاط الطالب وحذفه من لوحة الشرف بنجاح!");
     };
+
 
 
 })();
