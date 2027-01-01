@@ -1733,3 +1733,42 @@ if (document.getElementById('lessonsGrid')) {
     }
     setTimeout(buildLeaderboardSystem, 600);
 })();
+
+// ================= توزيع الضغط العشوائي عند الضغط على "ابدأ الامتحان" (حصة أو شامل) =================
+(function () {
+    const _baseStartExam = window.startExamSession;
+    if (typeof _baseStartExam !== 'function') return;
+
+    window.startExamSession = async function (examId, canAccess) {
+        if (!canAccess) {
+            document.getElementById('paymentModal').style.display = 'flex';
+            return;
+        }
+        if (!currentStudent) {
+            alert("يرجى تسجيل الدخول بحسابك أولاً ليتم حفظ درجتك وإرسالها للمستر!");
+            openAuthModal();
+            return;
+        }
+
+        // إظهار شاشة "جاري التحقق..." وتوزيع دخول الطلاب عشوائياً من 2 إلى 15 ثانية
+        let waitOverlay = document.getElementById('examStartWaitOverlay');
+        if (!waitOverlay) {
+            waitOverlay = document.createElement('div');
+            waitOverlay.id = 'examStartWaitOverlay';
+            waitOverlay.style.cssText = 'position:fixed; inset:0; background:rgba(6,9,19,0.92); backdrop-filter:blur(6px); z-index:999999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--gold); text-align:center; padding:20px;';
+            waitOverlay.innerHTML = `
+                <i class="fa-solid fa-spinner fa-spin" style="font-size:2.8rem; margin-bottom:15px; color:var(--cyan);"></i>
+                <h3 style="margin-bottom:8px;">جاري التحقق وتجهيز ورقة الامتحان...</h3>
+                <p style="color:var(--text-muted); font-size:0.9rem;">يرجى الانتظار لحظات، لا تغلق الصفحة</p>
+            `;
+            document.body.appendChild(waitOverlay);
+        }
+        waitOverlay.style.display = 'flex';
+
+        const delayMs = (Math.floor(Math.random() * 14) + 2) * 1000; // من 2 إلى 15 ثانية
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+
+        waitOverlay.style.display = 'none';
+        return _baseStartExam(examId, canAccess);
+    };
+})();
