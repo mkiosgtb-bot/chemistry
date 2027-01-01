@@ -587,8 +587,9 @@
     };
 
 
-        // ================= لوحة الشرف ونظام النقاط التلقائي (كل سؤال = نقطتين) =================
+    // ================= لوحة الشرف ونظام النقاط الدائمة (لا تُمسح عند حذف الامتحان) =================
     const LEADERBOARD_CACHE_KEY = 'amr_leaderboard_cache_v1';
+    const PT_OFFSET_LB = 1000000;
 
     function initLeaderboardFeature() {
         const navLinks = document.getElementById('navLinks');
@@ -661,31 +662,36 @@
         } catch { }
 
         try {
-            const [gradesRes, studentsRes] = await Promise.all([
-                db.from('grades').select('student_id, student_name, score'),
-                db.from('students').select('id, name, track')
+            const [stRes, grRes] = await Promise.all([
+                db.from('students').select('id, name, track, unlocked_packages'),
+                db.from('grades').select('student_id, score')
             ]);
 
-            const studentsMap = {};
-            (studentsRes.data || []).forEach(s => {
-                studentsMap[s.id] = { name: s.name, track: s.track };
+            if (stRes.error) throw stRes.error;
+
+            const gradesSum = {};
+            (grRes.data || []).forEach(g => {
+                gradesSum[g.student_id] = (gradesSum[g.student_id] || 0) + (Number(g.score) || 0) * 2;
             });
 
-            const pointsMap = {};
-            (gradesRes.data || []).forEach(g => {
-                const sid = g.student_id;
-                if (!pointsMap[sid]) {
-                    pointsMap[sid] = {
-                        id: sid,
-                        name: studentsMap[sid]?.name || g.student_name || 'طالب',
-                        track: studentsMap[sid]?.track || 'ALL',
-                        points: 0
-                    };
+            const ranked = [];
+            (stRes.data || []).forEach(s => {
+                const arr = Array.isArray(s.unlocked_packages) ? s.unlocked_packages : [];
+                const ptTag = arr.find(v => Number(v) >= PT_OFFSET_LB);
+                const savedPts = ptTag ? Number(ptTag) - PT_OFFSET_LB : 0;
+                const finalPts = Math.max(savedPts, gradesSum[s.id] || 0);
+
+                if (finalPts > 0) {
+                    ranked.push({
+                        id: s.id,
+                        name: s.name || 'طالب',
+                        track: s.track || 'ALL',
+                        points: finalPts
+                    });
                 }
-                pointsMap[sid].points += (Number(g.score) || 0) * 2;
             });
 
-            const ranked = Object.values(pointsMap).sort((a, b) => b.points - a.points);
+            ranked.sort((a, b) => b.points - a.points);
             window._lbRankedData = ranked;
 
             try {
@@ -738,6 +744,7 @@
     } else {
         initLeaderboardFeature();
     }
+
 
     
 })();
