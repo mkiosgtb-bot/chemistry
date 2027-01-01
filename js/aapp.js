@@ -1772,3 +1772,56 @@ if (document.getElementById('lessonsGrid')) {
         return _baseStartExam(examId, canAccess);
     };
 })();
+
+// ================= توزيع الطلاب عند فتح الفيديو الجديد لأول مرة فقط، والقديم يفتح فوراً =================
+(function () {
+    const _origOpenSmartVideo = window.openSmartVideo;
+    if (typeof _origOpenSmartVideo !== 'function') return;
+
+    const WATCHED_CACHE_KEY = 'amr_watched_lessons_v1';
+
+    window.openSmartVideo = async function (lessonId, canAccess) {
+        if (!canAccess) {
+            return _origOpenSmartVideo(lessonId, canAccess);
+        }
+
+        // فحص هل الطالب فتح هذا الفيديو من قبل أم لا
+        let watchedList = [];
+        try {
+            watchedList = JSON.parse(localStorage.getItem(WATCHED_CACHE_KEY) || '[]');
+        } catch { watchedList = []; }
+
+        // لو فتحه قبل كده (فيديو قديم) -> يفتح على طول بدون انتظار
+        if (watchedList.includes(Number(lessonId))) {
+            return _origOpenSmartVideo(lessonId, canAccess);
+        }
+
+        // لو أول مرة يفتحه (فيديو لسه نازل) -> يوزع دخول الطلاب عشوائياً
+        let waitBox = document.getElementById('videoQueueWaitOverlay');
+        if (!waitBox) {
+            waitBox = document.createElement('div');
+            waitBox.id = 'videoQueueWaitOverlay';
+            waitBox.style.cssText = 'position:fixed; inset:0; background:rgba(6,9,19,0.94); backdrop-filter:blur(8px); z-index:999999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--gold); text-align:center; padding:20px;';
+            waitBox.innerHTML = `
+                <i class="fa-solid fa-spinner fa-spin" style="font-size:3rem; margin-bottom:15px; color:var(--cyan);"></i>
+                <h3 style="margin-bottom:8px;">جاري تجهيز قاعة المحاضرات وتأمين الفيديو...</h3>
+                <p style="color:var(--text-muted); font-size:0.95rem;">يتم تنظيم دخول الطلاب لتشغيل المحاضرة بأعلى جودة، يرجى الانتظار...</p>
+            `;
+            document.body.appendChild(waitBox);
+        }
+        waitBox.style.display = 'flex';
+
+        const delayMs = (Math.floor(Math.random() * 14) + 2) * 1000; // من 2 إلى 15 ثانية
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+
+        waitBox.style.display = 'none';
+
+        // تسجيل الفيديو في ذاكرة الطالب عشان يفتح معاه على طول في المرات الجاية
+        watchedList.push(Number(lessonId));
+        try {
+            localStorage.setItem(WATCHED_CACHE_KEY, JSON.stringify(watchedList));
+        } catch { }
+
+        return _origOpenSmartVideo(lessonId, canAccess);
+    };
+})();
