@@ -1325,3 +1325,228 @@ setInterval(() => {
         });
     }
 }, 200);
+
+
+// ================= الجزء 1: حفظ النقاط الدائمة وتسريع الدرجات (20 ثانية) =================
+const PT_OFFSET = 1000000;
+const LB_CACHE = 'amr_leaderboard_cache_v1';
+
+const origUpdateUI = window.updateStudentUI;
+if (typeof origUpdateUI === 'function') {
+    window.updateStudentUI = function () {
+        origUpdateUI();
+        if (!currentStudent) return;
+        const realPkgs = (currentStudent.unlocked_packages || []).filter(id => Number(id) < PT_OFFSET).length;
+        const subBadge = document.getElementById('studentSubBadge');
+        if (subBadge) {
+            if (realPkgs > 0) {
+                subBadge.className = 'badge badge-success';
+                subBadge.innerText = `مفعل (${realPkgs} باكدج)`;
+            } else {
+                subBadge.className = 'badge badge-warning';
+                subBadge.innerText = 'اختر باكدج من صفك وفعل الكود';
+            }
+        }
+    };
+}
+
+if (document.getElementById('lessonsGrid')) {
+    window.finalizeExamSubmission = async function () {
+        if (examTimer) clearInterval(examTimer);
+        if (!activeExam || !currentStudent) return;
+
+        let score = 0;
+        const optLetters = ['أ', 'ب', 'ج', 'د'];
+        let reviewHtml = '';
+
+        activeExam.questions.forEach((qObj, idx) => {
+            const userAns = studentAnswers[idx];
+            const isRight = userAns !== undefined && Number(userAns) === Number(qObj.correct);
+            if (isRight) score++;
+
+            const optionsList = qObj.options || ['أ', 'ب', 'ج', 'د'];
+            const correctText = optionsList[qObj.correct] !== optLetters[qObj.correct]
+                ? `(${optLetters[qObj.correct]}) ${optionsList[qObj.correct]}`
+                : `(${optLetters[qObj.correct]})`;
+
+            reviewHtml += `
+                <div style="padding: 12px; border-right: 3px solid ${isRight ? 'var(--success)' : 'var(--danger)'}; background: var(--bg-input); margin-bottom: 10px; border-radius: 8px;">
+                    <strong>سؤال ${idx + 1}: ${qObj.q || ''}</strong><br>
+                    <span style="color: ${isRight ? 'var(--success)' : 'var(--danger)'}; font-size: 0.9rem;">
+                        ${isRight ? '✓ إجابة صحيحة ' + correctText : '✗ إجابتك (' + (userAns !== undefined ? optLetters[userAns] : 'لم تُجب') + ') - الصحيح هو ' + correctText}
+                    </span>
+                    ${!isRight && qObj.explanation ? `
+                        <p style="color: var(--cyan); font-size: 0.88rem; margin-top: 6px;">
+                            <i class="fa-solid fa-robot"></i> <strong>شرح الذكاء الاصطناعي:</strong> ${qObj.explanation}
+                        </p>
+                    ` : ''}
+                </div>
+            `;
+        });
+
+        const payload = {
+            student_id: currentStudent.id,
+            student_name: currentStudent.name,
+            student_phone: currentStudent.phone,
+            exam_id: activeExam.id,
+            exam_title: activeExam.title,
+            score: score,
+            total: activeExam.questions.length,
+            allow_retake: false
+        };
+
+        sessionStorage.removeItem('amr_exam_active_tab');
+        localStorage.removeItem('amr_exam_live_backup');
+        localStorage.setItem('amr_exam_pending_sync', JSON.stringify(payload));
+
+        document.getElementById('singleQuestionStage').style.display = 'none';
+        document.getElementById('questionNavBar').style.display = 'none';
+        document.querySelector('.exam-footer-controls').style.display = 'none';
+
+        const resStage = document.getElementById('examResultStage');
+        resStage.style.display = 'block';
+        resStage.innerHTML = `
+            <div style="text-align: center; padding: 25px;">
+                <i class="fa-solid fa-circle-check" style="font-size: 2.5rem; color: var(--success); margin-bottom: 12px;"></i>
+                <h2 style="color: var(--gold);">تم استلام إجاباتك بنجاح وجارٍ رصد الدرجة...</h2>
+                <p style="color: var(--text-muted); margin-top: 10px;">
+                    ستظهر نتيجتك والشرح خلال لحظات...
+                </p>
+            </div>
+        `;
+
+        const delayMs = (Math.floor(Math.random() * 19) + 2) * 1000;
+        setTimeout(async () => {
+            try {
+                const { data: oldGrade } = await db.from('grades')
+                    .select('score')
+                    .eq('student_id', payload.student_id)
+                    .eq('exam_id', payload.exam_id)
+                    .maybeSingle();
+
+                await db.from('grades').delete().eq('student_id', payload.student_id).eq('exam_id', payload.exam_id);
+                const insRes = await db.from('grades').insert([payload]);
+                if (insRes.error) return;
+
+                const oldPts = oldGrade ? (Number(oldGrade.score) || 0) * 2 : 0;
+                const newPts = (Number(payload.score) || 0) * 2;
+                const diffPts = newPts - oldPts;
+
+                if (diffPts !== 0) {
+                    const { data: stData } = await db.from('students')
+                        .select('unlocked_packages')
+                        .eq('id', payload.student_id)
+                        .single();
+
+                    const arr = Array.isArray(stData?.unlocked_packages) ? [...stData.unlocked_packages] : [];
+                    const ptIdx = arr.findIndex(v => Number(v) >= PT_OFFSET);
+                    const currentSavedPts = ptIdx !== -1 ? Number(arr[ptIdx]) - PT_OFFSET : 0;
+                    const updatedTag = PT_OFFSET + Math.max(0, currentSavedPts + diffPts);
+
+                    if (ptIdx !== -1) arr[ptIdx] = updatedTag;
+                    else arr.push(updatedTag);
+
+                    await db.from('students').update({ unlocked_packages: arr }).eq('id', payload.student_id);
+                    if (currentStudent) {
+                        currentStudent.unlocked_packages = arr;
+                        localStorage.setItem('amr_student_user', JSON.stringify(currentStudent));
+                    }
+                }
+
+                localStorage.removeItem('amr_exam_pending_sync');
+                localStorage.removeItem(LB_CACHE);
+
+                if (resStage && document.getElementById('examTakingModal').style.display === 'flex') {
+                    resStage.innerHTML = `
+                        <div style="text-align: center; padding: 15px;">
+                            <h2 style="color: var(--gold);">نتيجتك النهائية: ${payload.score} من ${payload.total}</h2>
+                            <p style="color: var(--text-muted); margin-bottom: 15px;">تم رصد درجتك وإضافة نقاطك الدائمة إلى لوحة الشرف بنجاح.</p>
+                        </div>
+                        ${reviewHtml}
+                        <button class="btn btn-gold btn-block" style="margin-top: 15px;" onclick="closeModal('examTakingModal')">إغلاق والعودة للمنصة</button>
+                    `;
+                }
+            } catch { }
+        }, delayMs);
+    };
+}
+// ================= الجزء 2: لوحة الشرف وتصفير النقاط =================
+if (document.getElementById('lessonsGrid')) {
+    window.openLeaderboardModal = async function () {
+        const modal = document.getElementById('leaderboardModal');
+        const container = document.getElementById('leaderboardListContainer');
+        if (!modal || !container) return;
+
+        if (currentStudent && currentStudent.track) {
+            const sel = document.getElementById('lbTrackFilter');
+            if (sel) sel.value = currentStudent.track;
+        }
+
+        modal.style.display = 'flex';
+        container.innerHTML = `<p style="text-align:center; color:var(--gold); padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل ترتيب الأوائل...</p>`;
+
+        try {
+            const cachedRaw = localStorage.getItem(LB_CACHE);
+            if (cachedRaw) {
+                const cached = JSON.parse(cachedRaw);
+                if (Date.now() - cached.time < 60 * 60 * 1000 && Array.isArray(cached.data)) {
+                    window._lbRankedData = cached.data;
+                    renderLeaderboardList();
+                    return;
+                }
+            }
+        } catch { }
+
+        try {
+            const { data: studentsData, error } = await db.from('students')
+                .select('id, name, track, unlocked_packages');
+
+            if (error) throw error;
+
+            const ranked = [];
+            (studentsData || []).forEach(s => {
+                const arr = Array.isArray(s.unlocked_packages) ? s.unlocked_packages : [];
+                const ptTag = arr.find(v => Number(v) >= PT_OFFSET);
+                const pts = ptTag ? Number(ptTag) - PT_OFFSET : 0;
+                if (pts > 0) {
+                    ranked.push({
+                        id: s.id,
+                        name: s.name || 'طالب',
+                        track: s.track || 'ALL',
+                        points: pts
+                    });
+                }
+            });
+
+            ranked.sort((a, b) => b.points - a.points);
+            window._lbRankedData = ranked;
+
+            try {
+                localStorage.setItem(LB_CACHE, JSON.stringify({
+                    time: Date.now(),
+                    data: ranked
+                }));
+            } catch { }
+
+            renderLeaderboardList();
+        } catch {
+            container.innerHTML = `<p style="text-align:center; color:var(--danger); padding:15px;">تعذر تحميل لوحة الشرف حالياً، حاول مرة أخرى.</p>`;
+        }
+    };
+}
+
+window.resetStudentLeaderboardPoints = async function (studentId) {
+    if (!confirm("هل تريد تصفير نقاط هذا الطالب وحذفه من لوحة الشرف؟ (سيظل حسابه واشتراكه مفعلين)")) return;
+
+    const { data: stData } = await db.from('students').select('unlocked_packages').eq('id', studentId).single();
+    const cleanArr = (stData?.unlocked_packages || []).filter(v => Number(v) < PT_OFFSET);
+
+    const { error } = await db.from('students').update({ unlocked_packages: cleanArr }).eq('id', studentId);
+    if (error) {
+        alert("حدث خطأ أثناء تصفير النقاط: " + error.message);
+        return;
+    }
+
+    localStorage.removeItem(LB_CACHE);
+    alert("✅ تم تصفير نقاط الطالب وحذفه من لوحة الشرف بنجاح!");
+};
