@@ -321,9 +321,10 @@
             </div>
         `;
 
-        setTimeout(async () => {
+             setTimeout(async () => {
             await sendGradeAndWipeMobile(payload, reviewHtml);
-        }, randDelay(5, 300));
+        }, randDelay(2, 20));
+
     };
     async function sendGradeAndWipeMobile(payload, reviewHtml) {
         try {
