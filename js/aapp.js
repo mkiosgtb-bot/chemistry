@@ -1218,10 +1218,18 @@ function renderAdminStudents() {
 
 async function deleteStudentAdmin(id) {
     if (confirm("هل أنت متأكد من حذف هذا الطالب نهائياً؟")) {
-        await db.from('students').delete().eq('id', id);
+        await db.from('grades').delete().eq('student_id', id);
+        const { error } = await db.from('students').delete().eq('id', id);
+        if (error) {
+            alert("لم يتم الحذف: " + error.message);
+            return;
+        }
         await fetchAdminStudents();
+        if (typeof fetchAdminGrades === 'function') await fetchAdminGrades();
+        alert("تم حذف الطالب بنجاح.");
     }
 }
+
 
 async function fetchAdminGrades() {
     const { data } = await db.from('grades').select('*').order('created_at', { ascending: false });
