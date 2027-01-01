@@ -210,7 +210,7 @@
         injectAnswerKeyBox();
     }
 
-    // دالة القص التلقائي للرسمة فقط بدون نص السؤال أو الاختيارات
+     // دالة القص التلقائي للرسمة فقط (كما كانت تعمل معك مع تحسين الدقة والتوقيت)
     function autoCropDiagramOnly(pageDataUrl, box2d) {
         return new Promise((resolve) => {
             if (!Array.isArray(box2d) || box2d.length !== 4) {
@@ -219,8 +219,12 @@
             }
             const img = new Image();
             img.onload = function () {
-                const [ymin, xmin, ymax, xmax] = box2d;
-                const pad = 8;
+                let [ymin, xmin, ymax, xmax] = box2d.map(Number);
+                if (ymax <= 1 && xmax <= 1) {
+                    ymin *= 1000; xmin *= 1000; ymax *= 1000; xmax *= 1000;
+                }
+
+                const pad = 10;
                 const rawX = (xmin / 1000) * img.width;
                 const rawY = (ymin / 1000) * img.height;
                 const rawW = ((xmax - xmin) / 1000) * img.width;
@@ -237,7 +241,8 @@
                 }
 
                 const outCanvas = document.createElement('canvas');
-                const maxOutW = 700;
+                                const maxOutW = 420;
+
                 const outScale = sw > maxOutW ? maxOutW / sw : 1;
                 outCanvas.width = sw * outScale;
                 outCanvas.height = sh * outScale;
@@ -247,7 +252,8 @@
                 outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
                 outCtx.drawImage(img, sx, sy, sw, sh, 0, 0, outCanvas.width, outCanvas.height);
 
-                resolve(outCanvas.toDataURL('image/jpeg', 0.85));
+                           resolve(outCanvas.toDataURL('image/jpeg', 0.65));
+
             };
             img.onerror = () => resolve(null);
             img.src = pageDataUrl;
@@ -283,7 +289,7 @@
                     const parsed = JSON.parse(rawText);
 
                     if (Array.isArray(parsed)) {
-                        const croppedImages = await Promise.all(
+                        const croppedList = await Promise.all(
                             parsed.map(item =>
                                 (item.has_diagram && Array.isArray(item.box_2d))
                                     ? autoCropDiagramOnly(pageDataUrl, item.box_2d)
@@ -296,8 +302,8 @@
                             for (let i = 0; i < parsed.length; i++) {
                                 const qTarget = draftQuestions[startIdx + i];
                                 if (qTarget) {
-                                    if (croppedImages[i]) {
-                                        qTarget.image = croppedImages[i];
+                                    if (croppedList[i]) {
+                                        qTarget.image = croppedList[i];
                                         qTarget.manual_diagram = true;
                                     } else {
                                         qTarget.image = null;
@@ -307,15 +313,15 @@
                             if (typeof renderAIDraftPreview === 'function') {
                                 renderAIDraftPreview();
                             }
-                        }, 200);
+                        }, 250);
                     }
-
                 }
                 return response;
             } catch { }
         }
         return origFetch.apply(this, arguments);
     };
+
 
     // ================= زر حذف الطالب من لوحة الشرف (تصفير النقاط) في لوحة التحكم =================
     const origRenderAdminStudents = window.renderAdminStudents;
