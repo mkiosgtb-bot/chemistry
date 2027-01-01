@@ -642,19 +642,19 @@
         const container = document.getElementById('leaderboardListContainer');
         if (!modal || !container) return;
 
-        if (currentStudent && currentStudent.track) {
-            const sel = document.getElementById('lbTrackFilter');
-            if (sel) sel.value = currentStudent.track;
-        }
+        // عرض جميع الصفوف افتراضياً لكي يظهر اسمك فوراً بعد الامتحان
+        const sel = document.getElementById('lbTrackFilter');
+        if (sel) sel.value = 'ALL';
 
         modal.style.display = 'flex';
-        container.innerHTML = `<p style="text-align:center; color:var(--gold); padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري حساب النقاط وترتيب الأوائل...</p>`;
+        container.innerHTML = `<p style="text-align:center; color:var(--gold); padding:20px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل ترتيب الأوائل...</p>`;
 
         try {
             const cachedRaw = localStorage.getItem(LEADERBOARD_CACHE_KEY);
             if (cachedRaw) {
                 const cached = JSON.parse(cachedRaw);
-                if (Date.now() - cached.time < 60 * 60 * 1000 && Array.isArray(cached.data)) {
+                // لا تستخدم الكاش إلا لو كان فيه بيانات فعلاً (أكبر من 0) ولم يمر عليه 10 دقائق
+                if (Date.now() - cached.time < 10 * 60 * 1000 && Array.isArray(cached.data) && cached.data.length > 0) {
                     window._lbRankedData = cached.data;
                     renderLeaderboardList();
                     return;
@@ -665,18 +665,21 @@
         try {
             const [stRes, grRes] = await Promise.all([
                 db.from('students').select('id, name, track, unlocked_packages'),
-                db.from('grades').select('student_id, score')
+                db.from('grades').select('student_id, student_name, score')
             ]);
 
-            if (stRes.error) throw stRes.error;
-
             const gradesSum = {};
+            const gradeNames = {};
             (grRes.data || []).forEach(g => {
                 gradesSum[g.student_id] = (gradesSum[g.student_id] || 0) + (Number(g.score) || 0) * 2;
+                if (g.student_name) gradeNames[g.student_id] = g.student_name;
             });
 
             const ranked = [];
+            const seenIds = new Set();
+
             (stRes.data || []).forEach(s => {
+                seenIds.add(s.id);
                 const arr = Array.isArray(s.unlocked_packages) ? s.unlocked_packages : [];
                 const ptTag = arr.find(v => Number(v) >= PT_OFFSET_LB);
                 const savedPts = ptTag ? Number(ptTag) - PT_OFFSET_LB : 0;
@@ -685,9 +688,21 @@
                 if (finalPts > 0) {
                     ranked.push({
                         id: s.id,
-                        name: s.name || 'طالب',
+                        name: s.name || gradeNames[s.id] || 'طالب',
                         track: s.track || 'ALL',
                         points: finalPts
+                    });
+                }
+            });
+
+            // إضافة أي طالب له درجة في grades حتى لو لم يُجلب من students
+            Object.keys(gradesSum).forEach(sid => {
+                if (!seenIds.has(Number(sid)) && gradesSum[sid] > 0) {
+                    ranked.push({
+                        id: Number(sid),
+                        name: gradeNames[sid] || 'طالب',
+                        track: 'ALL',
+                        points: gradesSum[sid]
                     });
                 }
             });
@@ -695,18 +710,21 @@
             ranked.sort((a, b) => b.points - a.points);
             window._lbRankedData = ranked;
 
-            try {
-                localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify({
-                    time: Date.now(),
-                    data: ranked
-                }));
-            } catch { }
+            if (ranked.length > 0) {
+                try {
+                    localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify({
+                        time: Date.now(),
+                        data: ranked
+                    }));
+                } catch { }
+            }
 
             renderLeaderboardList();
         } catch {
             container.innerHTML = `<p style="text-align:center; color:var(--danger); padding:15px;">تعذر تحميل لوحة الشرف حالياً، حاول مرة أخرى.</p>`;
         }
     };
+
 
     window.renderLeaderboardList = function () {
         const container = document.getElementById('leaderboardListContainer');
