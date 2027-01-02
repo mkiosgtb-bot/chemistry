@@ -80,7 +80,7 @@
         };
     }
 
-    // ================= 2. اعتراض الزرار + الانتظار (2-15 ثانية) + فتح الرابط مضمون 100% =================
+    // ================= 2. فحص الدرجة السابقة + الانتظار (2-15 ثانية) + فتح الرابط =================
     function bindAllExamButtons() {
         document.querySelectorAll('button[onclick*="startExamSession"]').forEach(btn => {
             const onclickAttr = btn.getAttribute('onclick') || '';
@@ -90,7 +90,6 @@
             const examId = Number(match[1]);
             const canAccess = match[2] === 'true';
 
-            // إزالة الحدث القديم لمنع التعليق
             btn.removeAttribute('onclick');
             btn.onclick = async function (e) {
                 e.preventDefault();
@@ -106,7 +105,7 @@
                     return;
                 }
 
-                // إظهار شاشة الانتظار العشوائية (من 2 إلى 15 ثانية)
+                // شاشة الانتظار العشوائية (من 2 إلى 15 ثانية) لتوزيع الضغط
                 let waitOverlay = document.getElementById('examStartWaitOverlay');
                 if (!waitOverlay) {
                     waitOverlay = document.createElement('div');
@@ -123,20 +122,31 @@
 
                 const delayMs = (Math.floor(Math.random() * 14) + 2) * 1000;
 
-                // في نفس وقت الانتظار، نجلب بيانات الامتحان مباشرة من Supabase لضمان الحصول على الرابط
-                const [examRes] = await Promise.all([
+                // فحص الدرجة السابقة + جلب الرابط في نفس وقت الانتظار
+                const [gradeRes, examRes] = await Promise.all([
+                    db.from('grades').select('*').eq('student_id', currentStudent.id).eq('exam_id', examId).maybeSingle(),
                     db.from('exams').select('*').eq('id', examId).single(),
                     new Promise(resolve => setTimeout(resolve, delayMs))
                 ]);
 
                 waitOverlay.style.display = 'none';
 
+                // منع الإعادة إذا كان الطالب قد امتحن مسبقاً ولم يُسمح له بالإعادة
+                const prevGrade = gradeRes?.data;
+                if (prevGrade && !prevGrade.allow_retake) {
+                    alert(`لقد قمت بأداء هذا الامتحان مسبقاً ودرجتك (${prevGrade.score} من ${prevGrade.total}) مسجلة عند المستر.`);
+                    return;
+                }
+
                 const examData = examRes?.data;
                 const extUrl = Array.isArray(examData?.questions) ? examData.questions[0]?.external_url : null;
 
                 if (extUrl) {
                     if (typeof closeModal === 'function') closeModal('comprehensiveModal');
-                    window.location.href = extUrl;
+                    const [basePart, hashPart] = extUrl.split('#');
+                    const sep = basePart.includes('?') ? '&' : '?';
+                    const studentQuery = `sid=${currentStudent.id}&sname=${encodeURIComponent(currentStudent.name)}&sphone=${encodeURIComponent(currentStudent.phone)}&eid=${examId}&etitle=${encodeURIComponent(examData.title)}&ret=${encodeURIComponent(window.location.href.split('#')[0])}`;
+                    window.location.href = `${basePart}${sep}${studentQuery}${hashPart ? '#' + hashPart : ''}`;
                 } else {
                     alert("عذراً، لم يتم العثور على رابط صالح لهذا الامتحان!");
                 }
