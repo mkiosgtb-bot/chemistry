@@ -4,12 +4,10 @@
         const aiBox = document.querySelector('.ai-scanner-box');
         if (!aiBox || document.getElementById('adminExamUrlInput')) return;
 
-        // إخفاء أدوات الذكاء الاصطناعي والإضافة اليدوية من لوحة التحكم
         aiBox.style.display = 'none';
         const manualBox = document.getElementById('manualQuestionCreatorBox');
         if (manualBox) manualBox.style.display = 'none';
 
-        // إضافة خانة لصق رابط الامتحان
         const linkBox = document.createElement('div');
         linkBox.style.cssText = 'background: var(--bg-input); border: 1px solid var(--cyan); border-radius: 12px; padding: 18px; margin-top: 12px;';
         linkBox.innerHTML = `
@@ -23,17 +21,13 @@
         `;
         aiBox.insertAdjacentElement('beforebegin', linkBox);
 
-        // تعديل دالة نشر الامتحان لتحفظ الرابط في قاعدة البيانات بدون أسئلة ثقيلة
         window.publishExamAdmin = async function () {
             const examUrl = (document.getElementById('adminExamUrlInput')?.value || '').trim();
-            if (!examUrl) {
-                return alert("يرجى لصق رابط الامتحان أولاً!");
-            }
+            if (!examUrl) return alert("يرجى لصق رابط الامتحان أولاً!");
 
             const type = document.getElementById('adminExamType').value;
             const duration = Number(document.getElementById('adminExamDuration').value) || 0;
 
-            // نحفظ الرابط داخل حقل questions بصيغة خفيفة لتجنب أي تعديل في جدول قاعدة البيانات
             let payload = {
                 type: type,
                 duration: duration,
@@ -65,7 +59,6 @@
             alert("✅ تم نشر رابط الامتحان بنجاح!");
         };
 
-        // تحديث جدول الامتحانات المنشورة في لوحة التحكم
         window.fetchAdminExams = async function () {
             const { data } = await db.from('exams').select('*').order('created_at', { ascending: false });
             allExams = data || [];
@@ -87,11 +80,26 @@
         };
     }
 
-    // ================= 2. فتح رابط الامتحان للطلاب =================
-    function initStudentLinkExams() {
-        const prevStartExam = window.startExamSession;
+    // ================= 2. اعتراض الضغط على زرار الامتحان وفتح الرابط فوراً =================
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
 
-        window.startExamSession = async function (examId, canAccess) {
+        const onclickAttr = btn.getAttribute('onclick') || '';
+        const match = onclickAttr.match(/startExamSession\(\s*(\d+)\s*,\s*(true|false)\s*\)/);
+        if (!match) return;
+
+        const examId = Number(match[1]);
+        const canAccess = match[2] === 'true';
+
+        const targetExam = (window.allExams || []).find(ex => Number(ex.id) === examId);
+        const extUrl = Array.isArray(targetExam?.questions) ? targetExam.questions[0]?.external_url : null;
+
+        // إذا كان الامتحان عبارة عن رابط خارجي -> نوقف أي كود قديم ونفتحه فوراً!
+        if (extUrl) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
             if (!canAccess) {
                 document.getElementById('paymentModal').style.display = 'flex';
                 return;
@@ -102,30 +110,16 @@
                 return;
             }
 
-            const targetExam = allExams.find(e => Number(e.id) === Number(examId));
-            const extUrl = Array.isArray(targetExam?.questions) ? targetExam.questions[0]?.external_url : null;
-
-            // إذا كان الامتحان بنظام الرابط الخارجي -> يفتحه مباشرة للطالب
-            if (extUrl) {
-                window.open(extUrl, '_blank', 'noopener,noreferrer');
-                return;
-            }
-
-            // إذا كان امتحان قديم بالنظام السابق -> يشتغل بالطريقة القديمة عادي
-            if (typeof prevStartExam === 'function') {
-                return prevStartExam(examId, canAccess);
-            }
-        };
-    }
+            // إغلاق نافذة الامتحانات الشاملة إن كانت مفتوحة وفتح رابط الامتحان فوراً
+            if (typeof closeModal === 'function') closeModal('comprehensiveModal');
+            window.open(extUrl, '_blank', 'noopener,noreferrer');
+        }
+    }, true);
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-            initAdminLinkExams();
-            initStudentLinkExams();
-        });
+        document.addEventListener('DOMContentLoaded', initAdminLinkExams);
     } else {
         initAdminLinkExams();
-        initStudentLinkExams();
     }
     setTimeout(initAdminLinkExams, 500);
 })();
