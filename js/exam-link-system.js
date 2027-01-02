@@ -80,7 +80,7 @@
         };
     }
 
-    // ================= 2. فحص الدرجة السابقة + الانتظار (2-15 ثانية) + فتح الرابط =================
+    // ================= 2. فحص الدرجة + قفل الامتحان فور الدخول + الانتظار العشوائي =================
     function bindAllExamButtons() {
         document.querySelectorAll('button[onclick*="startExamSession"]').forEach(btn => {
             const onclickAttr = btn.getAttribute('onclick') || '';
@@ -105,7 +105,6 @@
                     return;
                 }
 
-                // شاشة الانتظار العشوائية (من 2 إلى 15 ثانية) لتوزيع الضغط
                 let waitOverlay = document.getElementById('examStartWaitOverlay');
                 if (!waitOverlay) {
                     waitOverlay = document.createElement('div');
@@ -122,18 +121,15 @@
 
                 const delayMs = (Math.floor(Math.random() * 14) + 2) * 1000;
 
-                // فحص الدرجة السابقة + جلب الرابط في نفس وقت الانتظار
                 const [gradeRes, examRes] = await Promise.all([
                     db.from('grades').select('*').eq('student_id', currentStudent.id).eq('exam_id', examId).maybeSingle(),
                     db.from('exams').select('*').eq('id', examId).single(),
                     new Promise(resolve => setTimeout(resolve, delayMs))
                 ]);
 
-                waitOverlay.style.display = 'none';
-
-                // منع الإعادة إذا كان الطالب قد امتحن مسبقاً ولم يُسمح له بالإعادة
                 const prevGrade = gradeRes?.data;
                 if (prevGrade && !prevGrade.allow_retake) {
+                    waitOverlay.style.display = 'none';
                     alert(`لقد قمت بأداء هذا الامتحان مسبقاً ودرجتك (${prevGrade.score} من ${prevGrade.total}) مسجلة عند المستر.`);
                     return;
                 }
@@ -141,15 +137,33 @@
                 const examData = examRes?.data;
                 const extUrl = Array.isArray(examData?.questions) ? examData.questions[0]?.external_url : null;
 
-                if (extUrl) {
-                    if (typeof closeModal === 'function') closeModal('comprehensiveModal');
-                    const [basePart, hashPart] = extUrl.split('#');
-                    const sep = basePart.includes('?') ? '&' : '?';
-                    const studentQuery = `sid=${currentStudent.id}&sname=${encodeURIComponent(currentStudent.name)}&sphone=${encodeURIComponent(currentStudent.phone)}&eid=${examId}&etitle=${encodeURIComponent(examData.title)}&ret=${encodeURIComponent(window.location.href.split('#')[0])}`;
-                    window.location.href = `${basePart}${sep}${studentQuery}${hashPart ? '#' + hashPart : ''}`;
-                } else {
+                if (!extUrl) {
+                    waitOverlay.style.display = 'none';
                     alert("عذراً، لم يتم العثور على رابط صالح لهذا الامتحان!");
+                    return;
                 }
+
+                // قفل الامتحان وتسجيل بدء الجلسة فوراً في قاعدة البيانات قبل فتح الرابط
+                // (حتى إذا خرج الطالب أو أغلق المتصفح لا يمكنه الدخول مرة أخرى)
+                await db.from('grades').delete().eq('student_id', currentStudent.id).eq('exam_id', examId);
+                await db.from('grades').insert([{
+                    student_id: Number(currentStudent.id),
+                    student_name: currentStudent.name,
+                    student_phone: currentStudent.phone,
+                    exam_id: Number(examId),
+                    exam_title: examData.title,
+                    score: 0,
+                    total: 0,
+                    allow_retake: false
+                }]);
+
+                waitOverlay.style.display = 'none';
+                if (typeof closeModal === 'function') closeModal('comprehensiveModal');
+
+                const [basePart, hashPart] = extUrl.split('#');
+                const sep = basePart.includes('?') ? '&' : '?';
+                const studentQuery = `sid=${currentStudent.id}&sname=${encodeURIComponent(currentStudent.name)}&sphone=${encodeURIComponent(currentStudent.phone)}&eid=${examId}&etitle=${encodeURIComponent(examData.title)}&ret=${encodeURIComponent(window.location.href.split('#')[0])}`;
+                window.location.href = `${basePart}${sep}${studentQuery}${hashPart ? '#' + hashPart : ''}`;
             };
         });
     }
