@@ -1,6 +1,4 @@
 (function () {
-    let isExamFinished = false;
-
     function calcScoreNow() {
         let s = 0;
         if (!activeExam || !Array.isArray(activeExam.questions)) return 0;
@@ -12,38 +10,34 @@
         return s;
     }
 
-    // إرسال الدرجة فوراً للسيرفر حتى أثناء إغلاق المتصفح (keepalive)
-    function sendGradeImmediatelyKeepAlive() {
-        if (isExamFinished || !activeExam || !currentStudent) return;
-        const payload = [{
-            student_id: Number(currentStudent.id),
-            student_name: currentStudent.name,
-            student_phone: currentStudent.phone,
-            exam_id: Number(activeExam.id),
-            exam_title: activeExam.title,
-            score: calcScoreNow(),
-            total: activeExam.questions.length,
-            allow_retake: false
-        }];
-
-        fetch(`${SUPABASE_URL}/rest/v1/grades`, {
-            method: 'POST',
-            keepalive: true,
-            headers: {
-                'Content-Type': 'application/json',
-                'apikey': SUPABASE_ANON_KEY,
-                'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-                'Prefer': 'return=minimal'
-            },
-            body: JSON.stringify(payload)
-        }).catch(() => {});
+    // تحديث الدرجة في قاعدة البيانات فوراً مع كل إجابة
+    async function syncGradeLive() {
+        if (!activeExam || !currentStudent) return;
+        const score = calcScoreNow();
+        try {
+            await db.from('grades')
+                .update({ score: score, total: activeExam.questions.length, allow_retake: false })
+                .eq('student_id', currentStudent.id)
+                .eq('exam_id', activeExam.id);
+        } catch {}
     }
 
-    // 1. عند إغلاق التبويب أو الرجوع للخلف: يسجل الدرجة فوراً في قاعدة البيانات
-    window.addEventListener('pagehide', sendGradeImmediatelyKeepAlive);
-    window.addEventListener('beforeunload', sendGradeImmediatelyKeepAlive);
+    // مراقبة اختيار أي إجابة لحفظ الدرجة والنسخة الاحتياطية فوراً
+    document.addEventListener('change', function (e) {
+        if (e.target && e.target.name === 'activeQOption' && activeExam && currentStudent) {
+            const prev = JSON.parse(localStorage.getItem('amr_exam_live_backup') || '{}');
+            localStorage.setItem('amr_exam_live_backup', JSON.stringify({
+                exam: activeExam,
+                answers: studentAnswers,
+                qIndex: currentQIndex,
+                student: currentStudent,
+                endTime: prev.endTime || null
+            }));
+            syncGradeLive();
+        }
+    });
 
-    // 2. عند الضغط على زرار الخروج (X) في نافذة الامتحان: يسلم الدرجة فوراً ويقفل
+    // 1. عند الضغط على زرار الخروج (X) في نافذة الامتحان
     window.confirmExitExam = async function () {
         if (document.getElementById('examResultStage').style.display === 'block') {
             closeModal('examTakingModal');
@@ -51,29 +45,17 @@
         }
         if (confirm("تحذير: الخروج من الامتحان يُنهيه فوراً ويُسلّم إجاباتك الحالية! هل تريد الخروج؟")) {
             if (examTimer) clearInterval(examTimer);
-            isExamFinished = true;
-            localStorage.removeItem('amr_exam_live_backup');
-            sessionStorage.removeItem('amr_exam_active_tab');
-
+            await syncGradeLive();
             const score = calcScoreNow();
-            await db.from('grades').delete().eq('student_id', currentStudent.id).eq('exam_id', activeExam.id);
-            await db.from('grades').insert([{
-                student_id: Number(currentStudent.id),
-                student_name: currentStudent.name,
-                student_phone: currentStudent.phone,
-                exam_id: Number(activeExam.id),
-                exam_title: activeExam.title,
-                score: score,
-                total: activeExam.questions.length,
-                allow_retake: false
-            }]);
-
+            const total = activeExam.questions.length;
+            localStorage.removeItem('amr_exam_live_backup');
+            activeExam = null;
             closeModal('examTakingModal');
-            alert(`تم إنهاء الامتحان وتسليم درجتك (${score} من ${activeExam.questions.length}) بنجاح.`);
+            alert(`تم إنهاء الامتحان وتسليم درجتك (${score} من ${total}) بنجاح.`);
         }
     };
 
-    // 3. عند فتح الامتحان أو عمل Refresh
+    // 2. فتح الامتحان + تسجيل الجلسة فوراً في قاعدة البيانات لمنع الهروب أو الإعادة
     window.forceOpenExamNow = async function (examId) {
         if (!currentStudent) {
             alert("يرجى تسجيل الدخول بحسابك أولاً!");
@@ -98,7 +80,19 @@
             return;
         }
 
-        isExamFinished = false;
+        // تسجيل دخول الطالب فوراً بدرجة 0 وقفل الإعادة (لو خرج في أي لحظة درجته مسجلة بالفعل)
+        await db.from('grades').delete().eq('student_id', currentStudent.id).eq('exam_id', examId);
+        await db.from('grades').insert([{
+            student_id: Number(currentStudent.id),
+            student_name: currentStudent.name,
+            student_phone: currentStudent.phone,
+            exam_id: Number(examId),
+            exam_title: examData.title,
+            score: 0,
+            total: examData.questions.length,
+            allow_retake: false
+        }]);
+
         activeExam = examData;
         currentQIndex = 0;
         studentAnswers = {};
@@ -127,13 +121,11 @@
                 timerBadge.innerText = `الوقت المتبقي: ${mins}:${secs < 10 ? '0' + secs : secs}`;
                 if (totalSeconds <= 0) {
                     clearInterval(examTimer);
-                    isExamFinished = true;
                     if (typeof finalizeExamSubmission === 'function') finalizeExamSubmission();
                 }
             }, 1000);
         }
 
-        sessionStorage.setItem('amr_exam_active_tab', '1');
         localStorage.setItem('amr_exam_live_backup', JSON.stringify({
             exam: activeExam,
             answers: studentAnswers,
@@ -147,20 +139,14 @@
         document.getElementById('examTakingModal').style.display = 'flex';
     };
 
-    // إذا كان الطالب قد ضغط Refresh (وليس خروجاً نهائياً) نلغي التسجيل المؤقت ليكمل امتحانه
-    if (sessionStorage.getItem('amr_exam_active_tab') === '1') {
-        const backupRaw = localStorage.getItem('amr_exam_live_backup');
-        if (backupRaw) {
-            try {
-                const b = JSON.parse(backupRaw);
-                if (b?.student?.id && b?.exam?.id) {
-                    db.from('grades').delete().eq('student_id', b.student.id).eq('exam_id', b.exam.id).then(() => {});
-                }
-            } catch {}
-        }
+    // 3. التفريق الدقيق بين الـ Refresh (يكمل الامتحان) وبين الخروج الفعلي (يُنهي الجلسة)
+    const navEntries = performance.getEntriesByType && performance.getEntriesByType('navigation');
+    const isActualReload = navEntries && navEntries[0] && navEntries[0].type === 'reload';
+    if (!isActualReload) {
+        localStorage.removeItem('amr_exam_live_backup');
     }
 
-    // ربط الأزرار مع الانتظار العشوائي (2-15 ثانية)
+    // 4. ربط أزرار الامتحانات مع الانتظار العشوائي (2-15 ثانية)
     setInterval(function () {
         document.querySelectorAll('button[onclick*="startExamSession"]').forEach(btn => {
             const attr = btn.getAttribute('onclick') || '';
