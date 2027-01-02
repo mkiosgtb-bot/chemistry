@@ -80,10 +80,8 @@
         };
     }
 
-        // ================= 2. نفس نظام الانتظار (من 2 لـ 15 ثانية) ثم فتح الرابط =================
-    function patchDelayedExamButtons() {
-        if (!Array.isArray(window.allExams)) return;
-
+    // ================= 2. اعتراض الزرار + الانتظار (2-15 ثانية) + فتح الرابط مضمون 100% =================
+    function bindAllExamButtons() {
         document.querySelectorAll('button[onclick*="startExamSession"]').forEach(btn => {
             const onclickAttr = btn.getAttribute('onclick') || '';
             const match = onclickAttr.match(/startExamSession\(\s*(\d+)\s*,\s*(true|false)\s*\)/);
@@ -91,60 +89,70 @@
 
             const examId = Number(match[1]);
             const canAccess = match[2] === 'true';
-            const targetExam = window.allExams.find(ex => Number(ex.id) === examId);
-            const extUrl = Array.isArray(targetExam?.questions) ? targetExam.questions[0]?.external_url : null;
 
-            if (extUrl) {
-                btn.removeAttribute('onclick');
-                btn.onclick = async function (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
+            // إزالة الحدث القديم لمنع التعليق
+            btn.removeAttribute('onclick');
+            btn.onclick = async function (e) {
+                e.preventDefault();
+                e.stopPropagation();
 
-                    if (!canAccess) {
-                        document.getElementById('paymentModal').style.display = 'flex';
-                        return;
-                    }
-                    if (!currentStudent) {
-                        alert("يرجى تسجيل الدخول بحسابك أولاً!");
-                        openAuthModal();
-                        return;
-                    }
+                if (!canAccess) {
+                    document.getElementById('paymentModal').style.display = 'flex';
+                    return;
+                }
+                if (typeof currentStudent === 'undefined' || !currentStudent) {
+                    alert("يرجى تسجيل الدخول بحسابك أولاً!");
+                    if (typeof openAuthModal === 'function') openAuthModal();
+                    return;
+                }
 
-                    // إظهار شاشة الانتظار العشوائية (من 2 إلى 15 ثانية)
-                    let waitOverlay = document.getElementById('examStartWaitOverlay');
-                    if (!waitOverlay) {
-                        waitOverlay = document.createElement('div');
-                        waitOverlay.id = 'examStartWaitOverlay';
-                        waitOverlay.style.cssText = 'position:fixed; inset:0; background:rgba(6,9,19,0.92); backdrop-filter:blur(6px); z-index:999999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--gold); text-align:center; padding:20px;';
-                        waitOverlay.innerHTML = `
-                            <i class="fa-solid fa-spinner fa-spin" style="font-size:2.8rem; margin-bottom:15px; color:var(--cyan);"></i>
-                            <h3 style="margin-bottom:8px;">جاري التحقق وتجهيز ورقة الامتحان...</h3>
-                            <p style="color:var(--text-muted); font-size:0.9rem;">يرجى الانتظار لحظات، لا تغلق الصفحة</p>
-                        `;
-                        document.body.appendChild(waitOverlay);
-                    }
-                    waitOverlay.style.display = 'flex';
+                // إظهار شاشة الانتظار العشوائية (من 2 إلى 15 ثانية)
+                let waitOverlay = document.getElementById('examStartWaitOverlay');
+                if (!waitOverlay) {
+                    waitOverlay = document.createElement('div');
+                    waitOverlay.id = 'examStartWaitOverlay';
+                    waitOverlay.style.cssText = 'position:fixed; inset:0; background:rgba(6,9,19,0.92); backdrop-filter:blur(6px); z-index:999999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--gold); text-align:center; padding:20px;';
+                    waitOverlay.innerHTML = `
+                        <i class="fa-solid fa-spinner fa-spin" style="font-size:2.8rem; margin-bottom:15px; color:var(--cyan);"></i>
+                        <h3 style="margin-bottom:8px;">جاري التحقق وتجهيز ورقة الامتحان...</h3>
+                        <p style="color:var(--text-muted); font-size:0.9rem;">يرجى الانتظار لحظات، لا تغلق الصفحة</p>
+                    `;
+                    document.body.appendChild(waitOverlay);
+                }
+                waitOverlay.style.display = 'flex';
 
-                    const delayMs = (Math.floor(Math.random() * 14) + 2) * 1000;
-                    await new Promise(resolve => setTimeout(resolve, delayMs));
+                const delayMs = (Math.floor(Math.random() * 14) + 2) * 1000;
 
-                    waitOverlay.style.display = 'none';
+                // في نفس وقت الانتظار، نجلب بيانات الامتحان مباشرة من Supabase لضمان الحصول على الرابط
+                const [examRes] = await Promise.all([
+                    db.from('exams').select('*').eq('id', examId).single(),
+                    new Promise(resolve => setTimeout(resolve, delayMs))
+                ]);
+
+                waitOverlay.style.display = 'none';
+
+                const examData = examRes?.data;
+                const extUrl = Array.isArray(examData?.questions) ? examData.questions[0]?.external_url : null;
+
+                if (extUrl) {
                     if (typeof closeModal === 'function') closeModal('comprehensiveModal');
                     window.location.href = extUrl;
-                };
-            }
+                } else {
+                    alert("عذراً، لم يتم العثور على رابط صالح لهذا الامتحان!");
+                }
+            };
         });
     }
 
-    setInterval(patchDelayedExamButtons, 300);
+    setInterval(bindAllExamButtons, 300);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
             initAdminLinkExams();
-            patchDelayedExamButtons();
+            bindAllExamButtons();
         });
     } else {
         initAdminLinkExams();
-        patchDelayedExamButtons();
+        bindAllExamButtons();
     }
 })();
